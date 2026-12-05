@@ -4,8 +4,8 @@
 #
 #  What it does, in order:
 #    1. pre-flight: root, supported distro, valid sshd  (changes nothing)
-#    2. read-only paths: --version, --help, --status, --dry-run,
-#       --monitor (one frame, changes nothing)
+#    2. read-only paths: --version, --help, --status, --dry-run, --monitor
+#       (one frame) and the argument refusals (--interval, --restore-guard)
 #    3. menu Backup             → checks snapshot + drop-in created
 #    4. menu Change port 2222   → checks sshd -t, listening on 2222, UFW
 #    5. menu Validate           → checks reload and firewall rule
@@ -289,6 +289,57 @@ else
   ok "modo texto não limpa o ecrã (sem escapes)"
 fi
 rm -rf "$WT_TMP"
+
+# ---------------------------------- 2d. validações de argumentos --------------
+h1 "2d. Validações de argumentos (--interval e --restore-guard)"
+# Um valor inválido tem de sair com rc 2 e uma mensagem, e não ser aceite para
+# falhar mais tarde. Só se olha para a última linha da saída: é a mensagem de
+# erro, e não depende do que o pré-voo imprimir antes. Nada disto toca no sshd.
+ARG_TMP="$WORK/args"
+mkdir -p "$ARG_TMP"
+ARG_N=0
+ARG_GUARD_MSG=""
+ARG_GUARD_SAME=yes
+ARG_FILE="$ARG_TMP/nao-e-um-snapshot"
+printf 'nao sou um snapshot\n' > "$ARG_FILE"
+ARG_DIR="$ARG_TMP/pasta-sem-sshd-config"
+mkdir -p "$ARG_DIR"
+
+refuse_arg() { # <grupo> <descrição> <texto esperado na mensagem> <argumentos...>
+  local group=$1 desc=$2 want=$3; shift 3
+  local f rc last
+  ARG_N=$((ARG_N + 1))
+  f="$ARG_TMP/$ARG_N"
+  "$SSHIELD" --lang pt "$@" > "$f" 2>&1
+  rc=$?
+  last="$(tail -n1 "$f")"
+  if [ "$rc" -eq 2 ] && [[ "$last" == *"$want"* ]]; then
+    ok "recusa com rc=2: $desc"
+  else
+    bad "devia recusar com rc=2 e '$want' — $desc (rc=$rc, última linha: ${last:-vazia})"
+  fi
+  if [ "$group" = guard ]; then
+    if [ -z "$ARG_GUARD_MSG" ]; then ARG_GUARD_MSG="$last"
+    elif [ "$ARG_GUARD_MSG" != "$last" ]; then ARG_GUARD_SAME=no; fi
+  fi
+}
+
+refuse_arg interval "--interval sem valor" "--interval" --interval
+refuse_arg interval "--interval não numérico" "--interval" --interval abc
+refuse_arg interval "--interval abaixo do mínimo (0)" "--interval" --interval 0
+refuse_arg interval "--interval acima do máximo (31)" "--interval" --interval 31
+
+refuse_arg guard "--restore-guard sem valor" "--restore-guard" --restore-guard
+refuse_arg guard "--restore-guard seguido de outra opção" "--restore-guard" --restore-guard --monitor
+refuse_arg guard "--restore-guard com caminho inexistente" "--restore-guard" --restore-guard "$ARG_TMP/nao-existe"
+refuse_arg guard "--restore-guard sobre um ficheiro" "--restore-guard" --restore-guard "$ARG_FILE"
+refuse_arg guard "--restore-guard sobre pasta sem sshd_config" "--restore-guard" --restore-guard "$ARG_DIR"
+
+[ "$ARG_GUARD_SAME" = yes ] && ok "as recusas do --restore-guard usam todas a mesma mensagem" \
+  || bad "as recusas do --restore-guard não dizem todas o mesmo"
+rm -rf "$ARG_TMP"
+[ "$(hash_cfg)" = "$CFG_HASH_PRE" ] && [ "$(dropins)" = "$DROPINS_PRE" ] \
+  && ok "as recusas de argumentos não alteraram a configuração" || bad "as recusas de argumentos alteraram ficheiros"
 
 # ------------------------------------------------ 3. backup (menu 3) ----------
 h1 "3. Backup (menu $M_BACKUP)"
