@@ -128,7 +128,7 @@ Ao arrancar, deteta a distribuição em `/etc/os-release` e adapta menus, mensag
 
 Validado em **Ubuntu 22.04** e em modo `--dry-run` com `--sim-distro` para AlmaLinux/Rocky e Debian. Noutras distribuições avisa e não altera nada.
 
-> **Nota honesta:** o script foi validado com `bash -n`, `shellcheck` e em modo `--dry-run` com uma raiz simulada (sshd_config ao estilo Debian, `50-cloud-init.conf`, `ssh.socket`). Não foi testado num servidor Linux real durante o desenvolvimento — testa primeiro numa VM ou contentor.
+> **Nota honesta:** `bash -n` e `shellcheck` limpos, `--dry-run` num servidor Ubuntu 22.04 real e `sshield_selftest.sh` a passar de ponta a ponta em contentores systemd descartáveis (Ubuntu 22.04 com `ssh.service`, 24.04 com `ssh.socket`) e no CI. Nunca foi aplicado a sério num servidor de produção: fechar a porta 22 e o lockdown só correram em contentores descartáveis — testa primeiro numa VM.
 
 ## Integração contínua
 

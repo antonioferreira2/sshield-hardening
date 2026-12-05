@@ -116,7 +116,7 @@ On start-up it detects the distribution from `/etc/os-release` and adapts menus,
 
 Validated on **Ubuntu 22.04** and in `--dry-run` with `--sim-distro` for AlmaLinux/Rocky and Debian. On other distributions it warns and changes nothing.
 
-> **Honest note:** validated with `bash -n`, `shellcheck` and `--dry-run` against a simulated root (Debian-like sshd_config, `50-cloud-init.conf`, `ssh.socket`). It has not been run on a real Linux server during development — try it on a VM or container first.
+> **Honest note:** `bash -n` and `shellcheck` clean, `--dry-run` on a real Ubuntu 22.04 server, and `sshield_selftest.sh` passing end to end in disposable systemd containers (Ubuntu 22.04 with `ssh.service`, 24.04 with `ssh.socket`) and in CI. It has never been applied for real to a production server: closing port 22 and the lockdown step have only run in throwaway containers, so try it on a VM first.
 
 ## Continuous integration
 
