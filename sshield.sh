@@ -204,6 +204,9 @@ _msg err_opt "Opção desconhecida: %s" "Unknown option: %s" \
 _msg err_sim "A opção --sim-distro só funciona com --dry-run" \
   "--sim-distro requires --dry-run" \
   "L'option --sim-distro exige --dry-run" "--sim-distro requiere --dry-run"
+_msg err_interval "A opção --interval precisa de um número inteiro entre %s e %s (recebi: %s)" \
+  "Option --interval needs an integer between %s and %s (got: %s)" \
+  "L'option --interval attend un entier entre %s et %s (reçu : %s)" "La opción --interval necesita un entero entre %s y %s (recibido: %s)"
 _msg need_root_text "Este script altera a configuração do SSH e as regras da firewall.\nCorre assim:\n\n    sudo ./sshield.sh" \
   "This script changes SSH configuration and firewall rules.\nRun it like this:\n\n    sudo ./sshield.sh" \
   "Ce script modifie la configuration SSH et les règles du pare-feu.\nLancez-le ainsi :\n\n    sudo ./sshield.sh" "Este script cambia la configuración de SSH y las reglas del cortafuegos.\nEjecútalo así:\n\n    sudo ./sshield.sh"
@@ -3096,6 +3099,8 @@ _msg menu_monitor "Monitor: ./sshield.sh --monitor (noutro terminal)" \
   "Monitor: ./sshield.sh --monitor (other terminal)" \
   "Moniteur : ./sshield.sh --monitor (autre terminal)" "Monitor: ./sshield.sh --monitor (otro terminal)"
 
+MON_INTERVAL_MIN=1
+MON_INTERVAL_MAX=30
 MON_INTERVAL="${MON_INTERVAL:-2}"
 MON_PROC_ROOT="${MON_PROC_ROOT:-/proc}"
 MON_HIST_MAX=40
@@ -3146,8 +3151,8 @@ mon_init() {
   case "$nc" in ''|*[!0-9]*) nc=1;; esac
   MON_NCORES=$nc
   case "$MON_INTERVAL" in ''|*[!0-9]*) MON_INTERVAL=2;; esac
-  [ "$MON_INTERVAL" -ge 1 ] || MON_INTERVAL=1
-  [ "$MON_INTERVAL" -le 30 ] || MON_INTERVAL=30
+  [ "$MON_INTERVAL" -ge "$MON_INTERVAL_MIN" ] || MON_INTERVAL=$MON_INTERVAL_MIN
+  [ "$MON_INTERVAL" -le "$MON_INTERVAL_MAX" ] || MON_INTERVAL=$MON_INTERVAL_MAX
   local u _x uid _r
   if [ -r /etc/passwd ]; then
     while IFS=: read -r u _x uid _r; do
@@ -3861,7 +3866,7 @@ parse_args() {
   VECTORS_ONLY="${VECTORS_ONLY:-false}"
   # Lê o --lang antes de tudo: o --help e os erros de opção também saem no
   # idioma pedido, mesmo quando --lang aparece depois de --help.
-  local a prev=""
+  local a prev="" iv
   for a in "$@"; do
     [ "$prev" = "--lang" ] && case "$a" in en|pt|fr|es) UI_LANG="$a";; esac
     case "$a" in
@@ -3878,7 +3883,21 @@ parse_args() {
       --dry-run) DRY_RUN=true;;
       --status) STATUS_ONLY=true;;
       --monitor) MONITOR_ONLY=true;;
-      --interval) shift; MON_INTERVAL="${1:-2}";;
+      --interval)
+        shift
+        iv="${1:-}"
+        # só dígitos; depois tira zeros à esquerda, para o teste numérico não
+        # depender do tamanho do número
+        case "$iv" in
+          ''|*[!0-9]*) iv="" ;;
+          *) iv="${iv#"${iv%%[!0]*}"}" ;;
+        esac
+        if [ -z "$iv" ] || [ "${#iv}" -gt 2 ] \
+           || [ "$iv" -lt "$MON_INTERVAL_MIN" ] || [ "$iv" -gt "$MON_INTERVAL_MAX" ]; then
+          printf '%s\n' "$(t err_interval "$MON_INTERVAL_MIN" "$MON_INTERVAL_MAX" "${1:-}")" >&2
+          exit 2
+        fi
+        MON_INTERVAL="$iv";;
       --sim-distro|--sim) shift; SIM_DISTRO="$(printf '%s' "${1:-}" | tr 'A-Z' 'a-z')";;
       --sim-distro=*|--sim=*) SIM_DISTRO="$(printf '%s' "${1#*=}" | tr 'A-Z' 'a-z')";;
       --vectors) VECTORS_ONLY=true;;
