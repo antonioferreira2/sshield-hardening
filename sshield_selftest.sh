@@ -361,6 +361,54 @@ if [ "$FW_PRE" = yes ]; then
   fi
 fi
 
+# ------------------------------- 5b. validar com porta divergente -------------
+h1 "5b. Validar deteta uma porta divergente (step_validate)"
+# O passo validar compara a porta efetiva com a pretendida. Se voltar a
+# comparar a porta consigo própria, uma configuração divergente passa
+# despercebida. Aqui correm o step_validate e o verify_effective reais; só as
+# camadas de baixo (sshd -T, escuta, rollback, interface) são falsas.
+SV_TMP="$(mktemp -d)"
+SV_LOG="$SV_TMP/log"
+: > "$SV_LOG"
+sed -n '/^verify_effective()/,/^}/p; /^step_validate()/,/^}/p' "$SSHIELD" > "$SV_TMP/lib.sh"
+cat > "$SV_TMP/run.sh" <<'SV'
+#!/usr/bin/env bash
+# lib.sh define verify_effective e step_validate reais. PORT_EFF é o que o
+# 'sshd -T' devolveria; LOG_OUT recebe o que o passo registar.
+. "$1"
+SSH_PORT=2222; DRY_RUN=false; LOGFILE=/dev/null; BK_DIR=""
+PORT_EFF="$2"; LOG_OUT="$3"
+t()           { printf '%s' "$1"; }   # devolve a chave; o texto não é o alvo
+log()         { printf '%s\n' "$*" >> "$LOG_OUT"; }
+ui_msgbox()   { :; }
+ui_yesno()    { return 0; }
+sshd_test()   { return 0; }
+fw_active()   { return 1; }
+fw_limit()    { :; }
+reload_ssh()  { return 0; }
+is_socket_activated() { return 1; }
+effective()   { printf '%s' "$PORT_EFF"; }
+wait_listen() { return 0; }
+rollback_ssh() { return 1; }
+step_validate
+SV
+bash "$SV_TMP/run.sh" "$SV_TMP/lib.sh" 22 "$SV_LOG" >/dev/null 2>&1
+SV_RC=$?
+if [ "$SV_RC" -ne 0 ] && grep -q "efectivo='22' pretendido='$SSH_PORT'" "$SV_LOG" 2>/dev/null; then
+  ok "porta efetiva 22 vs pretendida $SSH_PORT: step_validate recusa (rc=$SV_RC)"
+else
+  bad "porta efetiva 22 vs pretendida $SSH_PORT: step_validate aceitou (rc=$SV_RC) — compara a porta consigo própria?"
+fi
+: > "$SV_LOG"
+bash "$SV_TMP/run.sh" "$SV_TMP/lib.sh" "$SSH_PORT" "$SV_LOG" >/dev/null 2>&1
+SV_RC=$?
+if [ "$SV_RC" -eq 0 ] && ! grep -q 'pretendido=' "$SV_LOG" 2>/dev/null; then
+  ok "porta efetiva $SSH_PORT: step_validate aceita (rc=0)"
+else
+  bad "porta efetiva $SSH_PORT: step_validate rejeitou uma configuração correta (rc=$SV_RC)"
+fi
+rm -rf "$SV_TMP"
+
 # ------------------------------------- 6. root e chaves (menus 5 e 6) ---------
 h1 "6. Root e chaves (menus 5 e 6)"
 if $WITH_LOCKDOWN; then
