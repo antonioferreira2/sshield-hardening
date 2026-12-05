@@ -27,7 +27,7 @@ Extras opcionais: UFW ou firewalld com política `deny incoming`, SELinux (etiqu
 
 O menu **Atualizações** tem três escolhas — `update` (só o índice), `upgrade` (instala) e **ambas** — e regista cada operação para poder ser revertida individualmente.
 
-Também tem um modo **verificar estado** (só leitura, ✅/❌/⚠️) que podes correr por cron ou CI com `--status` — sai com 1 se algum controlo estiver em falta e com 3 quando o relatório fica por concluir (sem root só parte da configuração é legível). Códigos de saída: `0` tudo verificado e sem falhas, `1` controlos em falta, `3` por concluir (tipicamente sem root), `2` erro de utilização ou sem sshd. Inclui uma auditoria de escalada de privilégios, também só de leitura: sudo com `NOPASSWD`/comandos de risco, binários SUID/SGID, cron/timers graváveis por outros, capabilities perigosas, processos root a correr de caminhos graváveis e credenciais/chaves legíveis por outros.
+Também tem um modo **verificar estado** (só leitura, ✅/❌/⚠️) que podes correr por cron ou CI com `--status` — sai com 1 se algum controlo estiver em falta e com 3 quando o relatório fica por concluir (sem root só parte da configuração é legível). Códigos de saída: `0` tudo verificado e sem falhas, `1` controlos em falta, `3` por concluir (tipicamente sem root), `2` erro de utilização ou sem sshd. Inclui uma auditoria de escalada de privilégios, também só de leitura: sudo com `NOPASSWD`/comandos de risco, binários SUID/SGID, cron/timers graváveis por outros, capabilities perigosas, parâmetros de kernel em `/proc/sys` (`kptr_restrict`, `dmesg_restrict`, `perf_event_paranoid`, `ptrace_scope`, `protected_symlinks`), processos root a correr de caminhos graváveis e credenciais/chaves legíveis por outros.
 
 ### Instalação
 
@@ -147,7 +147,7 @@ Optional extras: UFW or firewalld with a `deny incoming` policy, SELinux port la
 
 The **Updates** menu offers three choices — `update` (index only), `upgrade` (install) and **both** — and records each operation so it can be reverted on its own.
 
-A read-only **status** mode (✅/❌/⚠️) can be run from cron or CI with `--status` — it exits with 1 when any check fails and 3 when the report is inconclusive (without root only part of the configuration is readable). Exit codes: `0` everything checked and passing, `1` failing checks, `3` inconclusive (typically without root), `2` usage error or no sshd. It includes a read-only privilege-escalation audit: sudo with `NOPASSWD`/risky commands, SUID/SGID binaries, cron/timers writable by others, dangerous capabilities, root processes running from writable paths and credentials/keys readable by others.
+A read-only **status** mode (✅/❌/⚠️) can be run from cron or CI with `--status` — it exits with 1 when any check fails and 3 when the report is inconclusive (without root only part of the configuration is readable). Exit codes: `0` everything checked and passing, `1` failing checks, `3` inconclusive (typically without root), `2` usage error or no sshd. It includes a read-only privilege-escalation audit: sudo with `NOPASSWD`/risky commands, SUID/SGID binaries, cron/timers writable by others, dangerous capabilities, `/proc/sys` kernel settings (`kptr_restrict`, `dmesg_restrict`, `perf_event_paranoid`, `ptrace_scope`, `protected_symlinks`), root processes running from writable paths and credentials/keys readable by others.
 
 ### Install
 

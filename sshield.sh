@@ -415,6 +415,8 @@ _msg esc_cron_bad "cron/timers graváveis por outros: %s" "cron/timers writable 
 _msg esc_caps_ok "Capabilities: nenhuma perigosa" "Capabilities: none dangerous"
 _msg esc_caps_bad "Capabilities perigosas: %s" "Dangerous capabilities: %s"
 _msg esc_caps_nogetc "Capabilities: getcap ausente (pacote libcap)" "Capabilities: getcap missing (libcap package)"
+_msg esc_sys_ok "Kernel: %s endurecidos" "Kernel: %s hardened"
+_msg esc_sys_bad "Kernel: parâmetros fracos (%s)" "Kernel: weak settings (%s)"
 _msg esc_proc_ok "Processos root: binários em caminhos de confiança" \
   "Root processes: binaries in trusted paths"
 _msg esc_proc_bad "Processos root de caminhos graváveis: %s" \
@@ -442,6 +444,8 @@ _msg hint_cron "tira a escrita a outros: sudo chmod o-w <caminho>" \
 _msg hint_caps "remove a capability: sudo setcap -r <binário>" \
   "drop the capability: sudo setcap -r <binary>"
 _msg hint_getcap "instala o pacote libcap2-bin" "install the libcap2-bin package"
+_msg hint_sys "endurece em /etc/sysctl.d/99-hardening.conf e corre sudo sysctl --system" \
+  "harden in /etc/sysctl.d/99-hardening.conf and run sudo sysctl --system"
 _msg hint_proc "move o binário para /usr e reinicia o serviço" \
   "move the binary to /usr and restart the service"
 _msg hint_cred "fecha as permissões: sudo chmod 600 <ficheiro>" \
@@ -2073,6 +2077,37 @@ esc_caps() {
   else esc_add ok "$(t esc_caps_ok)"; fi
 }
 
+# Parâmetros de /proc/sys legíveis por qualquer utilizador. São o complemento
+# do resto da auditoria: não impedem a escalada, mas tiram-lhe ferramentas.
+esc_sys_get() { # kernel.kptr_restrict -> valor, ou falha se não existir
+  local f="/proc/sys/${1//./\/}"
+  [ -r "$f" ] || return 1
+  tr -d '\n' < "$f" 2>/dev/null
+}
+
+esc_sysctl() {
+  local kv k need v
+  local -a weak=() seen=()
+  # valor mínimo considerado endurecido para cada parâmetro
+  for kv in kernel.kptr_restrict:1 kernel.dmesg_restrict:1 \
+            kernel.perf_event_paranoid:2 kernel.yama.ptrace_scope:1 \
+            fs.protected_symlinks:1; do
+    k="${kv%%:*}"; need="${kv##*:}"
+    v="$(esc_sys_get "$k")" || continue
+    case "$v" in ''|*[!0-9-]*) continue;; esac
+    seen+=("${k##*.}")
+    [ "$v" -lt "$need" ] && weak+=("$k=$v")
+  done
+  # Nenhum parâmetro legível (kernel antigo, /proc/sys fechado): não inventar
+  # um resultado que não foi observado.
+  if [ "${#seen[@]}" -eq 0 ]; then return 0; fi
+  if [ "${#weak[@]}" -gt 0 ]; then
+    esc_add warn "$(t esc_sys_bad "$(esc_list 5 "${weak[@]}")")" "$(t hint_cmd "$(t hint_sys)")"
+  else
+    esc_add ok "$(t esc_sys_ok "$(esc_list 5 "${seen[@]}")")"
+  fi
+}
+
 esc_procs() {
   local d pid exe uid k v seen=" "
   local -a hits=()
@@ -2143,6 +2178,7 @@ esc_audit() {
   esc_suid
   esc_cron
   esc_caps
+  esc_sysctl
   esc_procs
   esc_creds
   return 0
