@@ -69,7 +69,7 @@ Um dashboard estilo `htop`, dentro do mesmo ficheiro, que **só lê** — não a
 ./sshield.sh --monitor --interval 1 # a cada segundo
 ```
 
-Mostra CPU total (com histórico em sparkline e por núcleo), memória e swap, disco (`/`) com leitura/escrita por segundo, rede por interface com taxas, os processos que mais consomem CPU (USER, CPU%, MEM%, comando) e a linha **ATIVO**, que segue a árvore de processos do `sshield.sh` (inclui o comando filho que está a correr, ex.: `apt-get`/`dnf`) e a linha **ESCALADA**, com o resumo dos vetores de escalada encontrados (atualizada a cada 15 amostras).
+Mostra CPU total (com histórico em sparkline e por núcleo), memória e swap, disco (`/`) com leitura/escrita por segundo, rede por interface com taxas, os processos que mais consomem CPU (USER, CPU%, MEM%, comando) e a linha **ATIVO**, que segue a árvore de processos do `sshield.sh` (inclui o comando filho que está a correr, ex.: `apt-get`/`dnf`) e a linha **ESCALADA**, com o resumo dos vetores de escalada encontrados. A auditoria de escalada demora alguns segundos (medido: ~3,7 s num servidor com ~2 mil processos), por isso corre em segundo plano a cada ~60 s: o dashboard nunca espera por ela — mostra `auditoria em curso…` enquanto a primeira corre e passa a mostrar o resultado assim que fica pronto.
 
 Teclas: `q` sair, `+`/`-` aumentar/diminuir o intervalo, `r` limpar o histórico. Num servidor, sugere-se abri-lo noutro terminal ou num split do `tmux` (`Ctrl-b %` ou `Ctrl-b "`), mas o script não cria sessões `tmux` — se não houver terminal interativo imprime **um** frame e sai. O `--dry-run` não o afeta: o monitor já é só de leitura.
 
@@ -183,7 +183,7 @@ An `htop`-style dashboard built into the same file that is **read-only** — it 
 ./sshield.sh --monitor --interval 1 # every second
 ```
 
-It shows total CPU (sparkline history and per core), memory and swap, disk (`/`) with read/write per second, per-interface network rates, the top CPU processes (USER, CPU%, MEM%, command), an **ACTIVE** line that follows the `sshield.sh` process tree (including the child command currently running, e.g. `apt-get`/`dnf`) and an **ESCALATION** line summarising the privilege-escalation vectors found (refreshed every 15 samples).
+It shows total CPU (sparkline history and per core), memory and swap, disk (`/`) with read/write per second, per-interface network rates, the top CPU processes (USER, CPU%, MEM%, command), an **ACTIVE** line that follows the `sshield.sh` process tree (including the child command currently running, e.g. `apt-get`/`dnf`) and an **ESCALATION** line summarising the privilege-escalation vectors found. The escalation audit takes a few seconds (measured: ~3.7 s on a server with ~2k processes), so it runs in the background about every 60 s: the dashboard never waits for it — it shows `audit in progress…` while the first one runs and switches to the result as soon as it is ready.
 
 Keys: `q` quit, `+`/`-` change the interval, `r` clear the history. On a server, run it in another terminal or a `tmux` split (`Ctrl-b %` or `Ctrl-b "`), but the script never creates a `tmux` session — without an interactive terminal it prints **one** frame and exits. `--dry-run` does not affect it: the monitor is read-only anyway.
 

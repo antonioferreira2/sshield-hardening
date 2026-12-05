@@ -420,6 +420,7 @@ _msg mon_esc_label "ESCALADA" "ESCALATION"
 _msg mon_esc_ok "sem vetores óbvios" "no obvious vectors"
 _msg mon_esc_crit "%s crítico(s)" "%s critical"
 _msg mon_esc_warn "%s aviso(s)" "%s warning(s)"
+_msg mon_esc_pending "auditoria em curso…" "audit in progress…"
 
 _msg log_note "Log: %s" "Log: %s"
 _msg restarting "A reiniciar o SSH..." "Restarting SSH..."
@@ -2285,10 +2286,17 @@ mon_init() {
       [ -n "$u" ] && MON_UNAME["$uid"]="$u"
     done < /etc/passwd
   fi
-  MON_ESC_TICK=0
   MON_ESC_ITER=""
   MON_ESC_NBAD=0
   MON_ESC_NWARN=0
+  MON_ESC_READY=0
+  MON_ESC_PID=""
+  MON_ESC_NEXT=0
+  MON_ESC_TTL=60
+  # A auditoria demora segundos (find /proc e dpkg -S): nunca no ciclo de
+  # desenho. Corre num subshell e deixa o resultado neste diretório privado.
+  MON_ESC_DIR="$(mktemp -d 2>/dev/null)" || MON_ESC_DIR=""
+  MON_ESC_CACHE="$MON_ESC_DIR/esc"
 }
 
 mon_color() { # pct -> cor
@@ -2535,10 +2543,8 @@ mon_activity() { # -> MON_ACT
   MON_ACT="$out"
 }
 
-mon_escalation() { # -> MON_ESC_ITER, MON_ESC_NBAD, MON_ESC_NWARN
+mon_escalation_pick() { # preenche MON_ESC_ITER a partir das arrays ESC_*
   local i
-  esc_audit
-  MON_ESC_NBAD=$ESC_NBAD; MON_ESC_NWARN=$ESC_NWARN
   MON_ESC_ITER=""
   for i in "${!ESC_LEVELS[@]}"; do
     if [ "${ESC_LEVELS[$i]}" = bad ]; then MON_ESC_ITER="${ESC_TEXT[$i]}"; break; fi
@@ -2549,6 +2555,62 @@ mon_escalation() { # -> MON_ESC_ITER, MON_ESC_NBAD, MON_ESC_NWARN
     done
   fi
   [ -n "$MON_ESC_ITER" ] || MON_ESC_ITER="$(t mon_esc_ok)"
+}
+
+mon_escalation() { # síncrono, só para o modo sem TTY
+  esc_audit
+  MON_ESC_NBAD=$ESC_NBAD; MON_ESC_NWARN=$ESC_NWARN
+  MON_ESC_READY=1
+  mon_escalation_pick
+}
+
+mon_escalation_read() { # resultado já pronto, escrito pelo subshell
+  local bad warn iter
+  [ -r "$MON_ESC_CACHE" ] || return 1
+  { IFS= read -r bad; IFS= read -r warn; IFS= read -r iter; } < "$MON_ESC_CACHE" || return 1
+  case "$bad" in ''|*[!0-9]*) return 1;; esac
+  case "$warn" in ''|*[!0-9]*) return 1;; esac
+  MON_ESC_NBAD=$bad; MON_ESC_NWARN=$warn; MON_ESC_ITER=$iter; MON_ESC_READY=1
+  return 0
+}
+
+mon_escalation_start() { # esc_audit em segundo plano; cache escrito de forma atómica
+  [ -n "$MON_ESC_DIR" ] || return 1
+  (
+    esc_audit
+    mon_escalation_pick
+    printf '%s\n%s\n%s\n' "$ESC_NBAD" "$ESC_NWARN" "$MON_ESC_ITER" > "$MON_ESC_CACHE.$$" &&
+      mv -f "$MON_ESC_CACHE.$$" "$MON_ESC_CACHE"
+  ) >/dev/null 2>&1 </dev/null &
+  MON_ESC_PID=$!
+}
+
+mon_escalation_tick() { # a cada amostra: lança ou recolhe o resultado, nunca espera
+  local now
+  now="$(date +%s)"
+  if [ -n "${MON_ESC_PID:-}" ]; then
+    kill -0 "$MON_ESC_PID" 2>/dev/null && return 0
+    wait "$MON_ESC_PID" 2>/dev/null || true
+    MON_ESC_PID=""
+    mon_escalation_read || true
+    MON_ESC_NEXT=$(( now + MON_ESC_TTL ))
+    return 0
+  fi
+  if [ "${MON_ESC_NEXT:-0}" -le "$now" ]; then
+    mon_escalation_start && MON_ESC_NEXT=$(( now + MON_ESC_TTL ))
+  fi
+}
+
+mon_escalation_stop() {
+  if [ -n "${MON_ESC_PID:-}" ]; then
+    kill "$MON_ESC_PID" 2>/dev/null
+    wait "$MON_ESC_PID" 2>/dev/null || true
+    MON_ESC_PID=""
+  fi
+  if [ -n "${MON_ESC_DIR:-}" ] && [ -d "$MON_ESC_DIR" ]; then
+    rm -rf "$MON_ESC_DIR"
+  fi
+  MON_ESC_DIR=""
 }
 
 mon_sysinfo() {
@@ -2577,12 +2639,13 @@ mon_sample() {
   mon_net
   mon_procs
   mon_activity
-  # A auditoria lê sudoers, cron e /proc: corre no arranque e a cada 15 amostras.
-  if [ "${MON_ESC_TICK:-0}" -le 0 ]; then
-    mon_escalation
-    MON_ESC_TICK=15
+  # A auditoria demora segundos (medido: ~3,7 s): nunca dentro do desenho. Sem
+  # TTY corre uma vez, em série; no dashboard corre em segundo plano e o frame
+  # só lê o resultado quando ele aparece.
+  if [ "${MON_SYNC_AUDIT:-0}" = 1 ]; then
+    [ "${MON_ESC_READY:-0}" = 1 ] || mon_escalation
   else
-    MON_ESC_TICK=$(( MON_ESC_TICK - 1 ))
+    mon_escalation_tick
   fi
 
   if [ "$MON_FIRST" = "1" ]; then
@@ -2664,7 +2727,9 @@ mon_frame() { # largura altura -> MON_FRAME
   L+=("  ${MON_CCY}$(t mon_act_label)${MON_C0}  ${MON_CUT}")
 
   mon_rule "" "$w"; L+=("$MON_RULE")
-  if [ "${MON_ESC_NBAD:-0}" -gt 0 ]; then
+  if [ "${MON_ESC_READY:-0}" != 1 ]; then
+    L+=("  ${MON_CCY}$(t mon_esc_label)${MON_C0}  ${MON_CDIM}${MON_ESC_ITER:-$(t mon_esc_pending)}${MON_C0}")
+  elif [ "${MON_ESC_NBAD:-0}" -gt 0 ]; then
     mon_cut "${MON_ESC_ITER:-}" "$(( w - 34 ))"
     L+=("  ${MON_CCY}$(t mon_esc_label)${MON_C0}  ${MON_CR}$(t mon_esc_crit "$MON_ESC_NBAD")${MON_C0}  ${MON_CDIM}${MON_CUT}${MON_C0}")
   elif [ "${MON_ESC_NWARN:-0}" -gt 0 ]; then
@@ -2690,11 +2755,13 @@ mon_once() {
   # Sem TTY: um frame em texto simples. Duas amostras para que a CPU e os
   # débitos não saiam sempre a zero (a primeira amostra não tem delta).
   MON_ASCII=1
+  MON_SYNC_AUDIT=1
   mon_init
   mon_sample
   if [ -d "$MON_PROC_ROOT" ]; then sleep 1; mon_sample; fi
   mon_frame 100 40
   printf '%s' "$MON_FRAME" | sed "s/$(printf '\033')\[[0-9;?]*[a-zA-Z]//g"
+  mon_escalation_stop
 }
 
 mon_enter() { printf '\033[?1049h\033[?25l\033[2J'; }
@@ -2706,9 +2773,10 @@ mon_run() {
     return 1
   fi
   if [ ! -t 0 ] || [ ! -t 1 ]; then mon_once; return 0; fi
+  MON_SYNC_AUDIT=0
   mon_init
   mon_enter
-  trap 'mon_leave; exit 0' INT TERM
+  trap 'mon_escalation_stop; mon_leave; exit 0' INT TERM
   local w h key
   while true; do
     w="$(tput cols 2>/dev/null || printf '%s' "${COLUMNS:-80}")"
@@ -2730,6 +2798,7 @@ mon_run() {
       esac
     fi
   done
+  mon_escalation_stop
   mon_leave
   return 0
 }
