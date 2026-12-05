@@ -295,6 +295,12 @@ _msg s_verify_nobk "Sem snapshot desta sessão para repor. Confirma à mão e v�
   "No snapshot from this session to restore. Check by hand and see the log: %s" \
   "Aucun instantané de cette session à restaurer. Vérifie à la main et regarde le journal : %s" \
   "No hay copia de esta sesión que restaurar. Compruébalo a mano y mira el registro: %s"
+_msg s_preview_hint "Vais aplicar exactamente isto (diff -u: - atual, + novo):" \
+  "This is exactly what will change (diff -u: - current, + new):" \
+  "Voici exactement ce qui va changer (diff -u : - actuel, + nouveau) :" \
+  "Esto es exactamente lo que va a cambiar (diff -u: - actual, + nuevo):"
+_msg s_preview_none "Nenhum ficheiro muda neste passo." "No file changes in this step." \
+  "Aucun fichier ne change à cette étape." "Ningún fichero cambia en este paso."
 _msg s_validate_firewall_off "UFW não está instalado/ativo — salto a parte da firewall. Podes ativá-lo em Extras." \
   "UFW is not installed/active — skipping the firewall part. You can enable it under Extras." \
   "UFW n'est pas installé/actif — je saute la partie pare-feu. Vous pouvez l'activer dans Extras." "UFW no está instalado/activo — me salto la parte del cortafuegos. Puedes activarlo en Extras."
@@ -1261,48 +1267,55 @@ put_file() { # destino conteudo
   log "escrito $dest"
 }
 
+# Texto do sshd_config principal com o Include de sshd_config.d à frente.
+main_with_include() {
+  [ -f "$SSHD_CONFIG" ] || return 1
+  printf '# SSHield: inclui os ficheiros de sshd_config.d\n'
+  printf 'Include /etc/ssh/sshd_config.d/*.conf\n\n'
+  cat "$SSHD_CONFIG"
+}
+
+include_present() {
+  grep -qiE '^[[:space:]]*Include[[:space:]]+.*sshd_config\.d' "$SSHD_CONFIG" 2>/dev/null
+}
+
 # Garante que o sshd_config inclui sshd_config.d/*.conf (senão o drop-in é ignorado).
 ensure_include() {
   [ -f "$SSHD_CONFIG" ] || return 1
-  if grep -qiE '^[[:space:]]*Include[[:space:]]+.*sshd_config\.d' "$SSHD_CONFIG" 2>/dev/null; then
-    return 0
-  fi
+  include_present && return 0
   ensure_backup || return 1
   local tmp
   tmp="$(mktemp 2>/dev/null || echo "$SSHD_CONFIG.tmp.$$")"
-  if ! {
-    printf '# SSHield: inclui os ficheiros de sshd_config.d\n'
-    printf 'Include /etc/ssh/sshd_config.d/*.conf\n\n'
-    cat "$SSHD_CONFIG"
-  } > "$tmp"; then
-    rm -f "$tmp"; return 1
-  fi
+  if ! main_with_include > "$tmp"; then rm -f "$tmp"; return 1; fi
   if ! cat "$tmp" > "$SSHD_CONFIG"; then rm -f "$tmp"; return 1; fi
   rm -f "$tmp"
   log "Include adicionado a $SSHD_CONFIG"
+}
+
+# Cabeçalho do drop-in. A data fica fixa por execução para que a
+# pré-visualização mostre exactamente o que depois é escrito.
+dropin_header() {
+  [ -n "${DROPIN_TS:-}" ] || DROPIN_TS="$(date '+%Y-%m-%d %H:%M:%S')"
+  printf '# SSHield %s — endurecimento SSH / SSH hardening\n' "$VERSION"
+  printf '# Autor: %s\n' "$AUTHOR"
+  printf '# Gerado: %s\n' "$DROPIN_TS"
+  printf '# Backup do original: %s\n' "$BACKUP_DIR"
+  printf '# Reverter: sudo ./sshield.sh  →  Desfazer\n\n'
 }
 
 dropin_init() {
   [ -f "$DROPIN" ] && return 0
   ensure_dirs || return 1
   ensure_include || return 1
-  if ! {
-    printf '# SSHield %s — endurecimento SSH / SSH hardening\n' "$VERSION"
-    printf '# Autor: %s\n' "$AUTHOR"
-    printf '# Gerado: %s\n' "$(date '+%Y-%m-%d %H:%M:%S')"
-    printf '# Backup do original: %s\n' "$BACKUP_DIR"
-    printf '# Reverter: sudo ./sshield.sh  →  Desfazer\n\n'
-  } > "$DROPIN"; then
-    return 1
-  fi
+  if ! dropin_header > "$DROPIN"; then return 1; fi
   chmod 644 "$DROPIN" 2>/dev/null || true
   log "criado $DROPIN"
 }
 
-file_set_key() { # file key value
-  local f="$1" k="$2" v="$3" tmp
-  [ -f "$f" ] || { printf '%s\n' "$k $v" > "$f"; return 0; }
-  tmp="$(mktemp 2>/dev/null || echo "$f.tmp.$$")"
+# Texto do ficheiro depois de definir key=value (não escreve nada).
+file_with_key() { # file key value
+  local f="$1" k="$2" v="$3"
+  if [ ! -f "$f" ]; then printf '%s %s\n' "$k" "$v"; return 0; fi
   awk -v K="$k" -v V="$v" '
     BEGIN { done = 0 }
     {
@@ -1315,7 +1328,13 @@ file_set_key() { # file key value
       print
     }
     END { if (!done) printf "%s %s\n", K, V }
-  ' "$f" > "$tmp" || { rm -f "$tmp"; return 1; }
+  ' "$f"
+}
+
+file_set_key() { # file key value
+  local f="$1" tmp
+  tmp="$(mktemp 2>/dev/null || echo "$f.tmp.$$")"
+  if ! file_with_key "$1" "$2" "$3" > "$tmp"; then rm -f "$tmp"; return 1; fi
   cat "$tmp" > "$f" && rm -f "$tmp"
 }
 
@@ -1505,6 +1524,72 @@ verify_effective() {
   fi
   ui_msgbox "$title" "$(t s_verify_bad "$diffs")"$'\n\n'"$extra"
   return 1
+}
+
+# --- Pré-visualização do que vai mudar ---------------------------------------
+# Texto do drop-in depois de aplicar os pares key value (sem escrever nada).
+dropin_with() { # key value [key value...]
+  local tmp out
+  tmp="$(mktemp 2>/dev/null || echo "/tmp/sshield-dropin.$$")" || return 1
+  if [ -f "$DROPIN" ]; then cat "$DROPIN" > "$tmp"; else dropin_header > "$tmp"; fi
+  while [ "$#" -ge 2 ]; do
+    out="$(file_with_key "$tmp" "$1" "$2")" || { rm -f "$tmp"; return 1; }
+    printf '%s' "$out" > "$tmp"
+    shift 2
+  done
+  cat "$tmp"
+  rm -f "$tmp"
+}
+
+# Diff unificado entre o ficheiro e o texto proposto (vazio se nada muda).
+diff_preview() { # ficheiro texto-novo
+  local f="$1" new="$2" tmp out
+  tmp="$(mktemp 2>/dev/null || echo "/tmp/sshield-diff.$$")" || return 1
+  printf '%s' "$new" > "$tmp"
+  [ -n "$new" ] && [ "${new: -1}" != $'\n' ] && printf '\n' >> "$tmp"
+  if [ -f "$f" ]; then
+    out="$(diff -u --label "$f (atual)" --label "$f (novo)" "$f" "$tmp" 2>/dev/null)"
+  else
+    out="$(diff -u --label "$f (inexistente)" --label "$f (novo)" /dev/null "$tmp" 2>/dev/null)"
+  fi
+  rm -f "$tmp"
+  printf '%s' "$out"
+}
+
+# preview_step <titulo> <ficheiro> <texto> [<ficheiro> <texto>...]
+# Mostra o diff num textbox e pede a confirmação do passo.
+preview_step() {
+  local title="$1" body="" f t d
+  shift
+  while [ "$#" -ge 2 ]; do
+    f="$1"; t="$2"; shift 2
+    d="$(diff_preview "$f" "$t")"
+    [ -n "$d" ] && body="${body}${d}"$'\n'
+  done
+  if [ -z "$body" ]; then
+    body="$(t s_preview_none)"
+  else
+    body="$(t s_preview_hint)"$'\n\n'"$body"
+  fi
+  log "pré-visualização: $title"
+  ui_textbox "$title" "$body"
+  if ! ui_yesno "$(t confirm_t)" "$(t confirm_apply)"; then
+    ui_msgbox "$(t confirm_t)" "$(t cancelled)"
+    return 1
+  fi
+}
+
+# Pré-visualiza pares key value no drop-in (e o Include, se faltar).
+preview_dropin() { # titulo key value...
+  local title="$1"; shift
+  local newd
+  local -a pv=()
+  newd="$(dropin_with "$@")" || return 1
+  pv=("$DROPIN" "$newd")
+  if [ -f "$SSHD_CONFIG" ] && ! include_present; then
+    pv=("$SSHD_CONFIG" "$(main_with_include)" "${pv[@]}")
+  fi
+  preview_step "$title" "${pv[@]}"
 }
 
 ufw_installed() { have ufw; }
@@ -1769,7 +1854,7 @@ pkg_undo_dir() { # dir
 # -----------------------------------------------------------------------------
 step_backup() {
   ui_msgbox "$(t s_backup_title)" "$(t s_backup_what "$SSHD_CONFIG" "$DROPIN_DIR" "$DROPIN")"
-  if ! ui_yesno "$(t confirm_t)" "$(t confirm_apply)"; then ui_msgbox "$(t confirm_t)" "$(t cancelled)"; return 1; fi
+  if ! preview_dropin "$(t s_backup_title)"; then return 1; fi
   if ! ensure_backup; then ui_msgbox "$(t s_backup_title)" "$(t s_backup_err)"; return 1; fi
   if ! dropin_init; then ui_msgbox "$(t s_backup_title)" "$(t s_backup_err)"; return 1; fi
   ui_msgbox "$(t s_backup_title)" "$(t s_backup_done "$BK_DIR" "$DROPIN")"
@@ -1777,8 +1862,23 @@ step_backup() {
 }
 
 step_port() {
+  local socket_mode="no" newd snew=""
+  local -a pv=()
   ui_msgbox "$(t s_port_title)" "$(t s_port_what)"
-  if ! ui_yesno "$(t confirm_t)" "$(t confirm_apply)"; then ui_msgbox "$(t confirm_t)" "$(t cancelled)"; return 1; fi
+
+  # Pré-visualização: drop-in, Include do sshd_config (se faltar) e override do socket.
+  newd="$(dropin_with "Port" "$SSH_PORT")" || { ui_msgbox "$(t s_port_title)" "$(t s_port_err "$LOGFILE")"; return 1; }
+  if is_socket_activated; then
+    socket_mode="yes"
+    snew="$(printf '[Socket]\n# SSHield: porta SSH\nListenStream=\nListenStream=%s\n' "$SSH_PORT")"
+    pv+=("$SOCKET_CONF" "$snew")
+  fi
+  pv=("$DROPIN" "$newd" "${pv[@]}")
+  if [ -f "$SSHD_CONFIG" ] && ! include_present; then
+    pv=("$SSHD_CONFIG" "$(main_with_include)" "${pv[@]}")
+  fi
+  if ! preview_step "$(t s_port_title)" "${pv[@]}"; then return 1; fi
+
   ensure_backup || { ui_msgbox "$(t s_port_title)" "$(t s_port_err "$LOGFILE")"; return 1; }
   dropin_init || { ui_msgbox "$(t s_port_title)" "$(t s_port_err "$LOGFILE")"; return 1; }
 
@@ -1810,9 +1910,7 @@ step_port() {
     return 1
   fi
 
-  local socket_mode="no"
-  if is_socket_activated; then
-    socket_mode="yes"
+  if [ "$socket_mode" = yes ]; then
     sys mkdir -p "$SOCKET_DIR" || true
     if ! put_file "$SOCKET_CONF" "[Socket]
 # SSHield: porta SSH
@@ -1851,7 +1949,7 @@ step_root() {
     ui_msgbox "$(t no_key_t)" "$(t no_key_text "$ADMIN_USER" "$kp" "$ADMIN_USER")"
     return 1
   fi
-  if ! ui_yesno "$(t confirm_t)" "$(t confirm_apply)"; then ui_msgbox "$(t confirm_t)" "$(t cancelled)"; return 1; fi
+  if ! preview_dropin "$(t s_root_title)" "PermitRootLogin" "no"; then return 1; fi
   ensure_backup || return 1
   if ! dropin_set "PermitRootLogin" "no"; then ui_msgbox "$(t s_root_title)" "$(t s_write_err "$LOGFILE")"; return 1; fi
   if ! check_conflicts "PermitRootLogin"; then ui_msgbox "$(t conflict_t)" "$(t conflict_keep)"; return 1; fi
@@ -1868,7 +1966,9 @@ step_keys() {
     ui_msgbox "$(t no_key_t)" "$(t no_key_text "$ADMIN_USER" "$kp" "$ADMIN_USER")"
     return 1
   fi
-  if ! ui_yesno "$(t confirm_t)" "$(t confirm_apply)"; then ui_msgbox "$(t confirm_t)" "$(t cancelled)"; return 1; fi
+  if ! preview_dropin "$(t s_keys_title)" \
+       "PasswordAuthentication" "no" "KbdInteractiveAuthentication" "no" \
+       "ChallengeResponseAuthentication" "no" "PubkeyAuthentication" "yes"; then return 1; fi
   ensure_backup || return 1
   if ! dropin_set "PasswordAuthentication" "no"; then ui_msgbox "$(t s_keys_title)" "$(t s_write_err "$LOGFILE")"; return 1; fi
   if ! dropin_set "KbdInteractiveAuthentication" "no" \
@@ -2231,7 +2331,9 @@ updates_menu() {
 
 extra_tuning() {
   ui_msgbox "$(t tune_title)" "$(t tune_what)"
-  if ! ui_yesno "$(t confirm_t)" "$(t confirm_apply)"; then ui_msgbox "$(t confirm_t)" "$(t cancelled)"; return 1; fi
+  if ! preview_dropin "$(t tune_title)" \
+       "MaxAuthTries" "3" "LoginGraceTime" "30" "X11Forwarding" "no" \
+       "ClientAliveInterval" "300" "ClientAliveCountMax" "2"; then return 1; fi
   ensure_backup || return 1
   if ! dropin_set "MaxAuthTries" "3" \
     || ! dropin_set "LoginGraceTime" "30" \
@@ -2258,7 +2360,7 @@ extra_allow_users() {
     if ! $DRY_RUN && ! id "$u" >/dev/null 2>&1; then bad="$bad $u"; fi
   done
   if [ -n "$bad" ]; then ui_msgbox "$(t allow_title)" "$(t allow_bad "$bad")"; return 1; fi
-  if ! ui_yesno "$(t confirm_t)" "$(t confirm_apply)"; then ui_msgbox "$(t confirm_t)" "$(t cancelled)"; return 1; fi
+  if ! preview_dropin "$(t allow_title)" "AllowUsers" "$users"; then return 1; fi
   ensure_backup || return 1
   if ! dropin_set "AllowUsers" "$users"; then ui_msgbox "$(t allow_title)" "$(t s_write_err "$LOGFILE")"; return 1; fi
   if ! commit_ssh "$(t allow_title)"; then return 1; fi
