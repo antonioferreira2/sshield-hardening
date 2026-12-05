@@ -28,12 +28,8 @@ jobs:
       - name: bash -n (sintaxe)
         run: bash -n sshield.sh install.sh sshield_selftest.sh
 
-      # erros bloqueiam o merge; avisos ficam visíveis mas não falham o build
-      - name: shellcheck (erros)
-        run: shellcheck -x --severity=error sshield.sh install.sh sshield_selftest.sh
-
-      - name: shellcheck (avisos, informativo)
-        continue-on-error: true
+      # bloqueante: o código está limpo a --severity=warning
+      - name: shellcheck
         run: shellcheck -x --severity=warning --format=gcc sshield.sh install.sh sshield_selftest.sh
 
   selftest:

@@ -1512,8 +1512,8 @@ commit_ssh() { # titulo
 
 # Portas TCP à escuta (ss, com netstat como alternativa).
 listen_any() { # porta
-  if have ss; then ss -ltn 2>/dev/null | awk '{ print $4 }' | grep -qE "[:.]$1\$"
-  elif have netstat; then netstat -ltn 2>/dev/null | awk '{ print $4 }' | grep -qE "[:.]$1\$"
+  if have ss; then grep -qE "[:.]$1\$" < <(ss -ltn 2>/dev/null | awk '{ print $4 }')
+  elif have netstat; then grep -qE "[:.]$1\$" < <(netstat -ltn 2>/dev/null | awk '{ print $4 }')
   else return 2; fi
 }
 
@@ -1697,12 +1697,12 @@ ufw_installed() { have ufw; }
 ufw_active() {
   if $DRY_RUN; then return 1; fi
   ufw_installed || return 1
-  ufw status 2>/dev/null | grep -qi '^Status: active'
+  grep -qi '^Status: active' <<< "$(ufw status 2>/dev/null)"
 }
 
 ufw_has_rule() { # port
   if $DRY_RUN; then return 1; fi
-  ufw status 2>/dev/null | grep -qE "^$1(/tcp)?[[:space:]]"
+  grep -qE "^$1(/tcp)?[[:space:]]" <<< "$(ufw status 2>/dev/null)"
 }
 
 # -----------------------------------------------------------------------------
@@ -1854,7 +1854,7 @@ pkg_has_updates() {
   local rc=0
   if $DRY_RUN; then log "DRY-RUN: consulta de atualizações"; return 2; fi
   case "$PKG" in
-    apt) apt-get -s -q upgrade 2>/dev/null | grep -q '^Inst ';;
+    apt) grep -q '^Inst ' <<< "$(apt-get -s -q upgrade 2>/dev/null)";;
     dnf) dnf -q check-update >/dev/null 2>&1; rc=$?; [ "$rc" -eq 100 ];;
     yum) yum -q check-update >/dev/null 2>&1; rc=$?; [ "$rc" -eq 100 ];;
     *) return 2;;
@@ -1922,7 +1922,8 @@ pkg_last_txn() {
 
 # Reverte uma operação registada (update = nada a fazer; upgrade/both = versões)
 pkg_undo_dir() { # dir
-  local dir="$1" action mgr record args="" name ver
+  local dir="$1" action mgr record name ver quoted=""
+  local -a pkgs=()
   [ -f "$dir/meta" ] || return 1
   action="$(pkg_meta "$dir" action)"
   mgr="$(pkg_meta "$dir" pkg)"
@@ -1939,13 +1940,13 @@ pkg_undo_dir() { # dir
   fi
   while read -r name ver; do
     [ -n "${name:-}" ] || continue
-    args+=" $(printf '%q' "$name=$ver")"
+    pkgs+=("$name=$ver")
   done < <(pkg_changed "$dir")
-  if [ "$mgr" = apt ] && [ -n "$args" ]; then
-    # shellcheck disable=SC2086
-    sys_sh "DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --allow-downgrades$args" || return 1
+  if [ "$mgr" = apt ] && [ "${#pkgs[@]}" -gt 0 ]; then
+    printf -v quoted '%q ' "${pkgs[@]}"
+    sys_sh "DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --allow-downgrades ${quoted% }" || return 1
   fi
-  [ -n "$args" ] || log "nada a reverter (nenhum pacote mudou)"
+  [ "${#pkgs[@]}" -gt 0 ] || log "nada a reverter (nenhum pacote mudou)"
   return 0
 }
 
@@ -2795,7 +2796,7 @@ esc_sysctl() {
 }
 
 esc_procs() {
-  local d pid exe uid k v seen=" "
+  local d pid exe uid k v seen_procs=" "
   local -a hits=()
   for d in /proc/[0-9]*; do
     [ -r "$d/status" ] || continue
@@ -2806,12 +2807,12 @@ esc_procs() {
       [ "$k" = "Uid:" ] && { uid="$v"; break; }
     done < "$d/status"
     [ "$uid" = "0" ] || continue
-    case "$seen" in *" $exe "*) continue;; esac
+    case "$seen_procs" in *" $exe "*) continue;; esac
     case "$exe" in
       /tmp/*|/var/tmp/*|/dev/shm/*|/home/*) ;;
       *) esc_writable "$exe" || continue;;
     esac
-    seen+="$exe "
+    seen_procs+="$exe "
     hits+=("$exe")
   done
   if [ "${#hits[@]}" -gt 0 ]; then esc_add procs bad "$(t esc_proc_bad "$(esc_list 3 "${hits[@]}")")" "$(t hint_proc)"
@@ -3096,7 +3097,6 @@ MON_DR_RATE=0; MON_DW_RATE=0
 MON_LAST_MS=0; MON_ELAPSED=0; MON_FIRST=1
 MON_COUNT=0; MON_FRAME=""; MON_BAR=""; MON_SPARK=""; MON_RULE=""; MON_CUT=""
 MON_BAR=""; MON_SPARK=""
-MON_TOP=()
 MON_ROWS=()
 declare -a MON_HIST=() MON_CORE_PCT=() MON_CORE_T=() MON_CORE_I=()
 declare -A MON_UPREV=() MON_UNAME=() MON_COMM=() MON_PCPU=() MON_CHILD=()
@@ -3175,7 +3175,7 @@ mon_bar() { # pct width -> MON_BAR
 mon_spark() { # width -> MON_SPARK (histórico de CPU)
   local w="$1" n i idx out=""
   local -a g=(▁ ▂ ▃ ▄ ▅ ▆ ▇ █)
-  [ "$MON_UTF" = "1" ] || g=(. : - = + '*' '#' '%')
+  [ "$MON_UTF" = "1" ] || g=(. : - '=' + '*' '#' '%')
   n=${#MON_HIST[@]}
   [ "$n" -gt "$w" ] && n="$w"
   MON_SPARK="$MON_CCY"
@@ -3295,9 +3295,9 @@ mon_mem() {
 }
 
 mon_disk() {
-  local fs total used avail cap mnt
+  local fs total used avail
   if df -P / >/dev/null 2>&1; then
-    while read -r fs total used avail cap mnt; do
+    while read -r fs total used avail _ _; do
       [ "$fs" = "Filesystem" ] && continue
       MON_DTOTAL=$total; MON_DUSED=$used
     done <<< "$(df -P / 2>/dev/null)"

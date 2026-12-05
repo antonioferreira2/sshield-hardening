@@ -76,10 +76,10 @@ die() { printf '\n%sABORTADO:%s %s\n' "$C_NO" "$C_0" "$*" | tee -a "$LOG"; rescu
 eff()          { sshd -T 2>/dev/null | awk -v k="$1" 'tolower($1) == tolower(k) { print $2; exit }'; }
 hash_cfg()     { sha256sum "$SSHD_CONFIG" 2>/dev/null | awk '{ print $1 }'; }
 dropins()      { ls -1 "$DROPIN_DIR" 2>/dev/null | tr '\n' ' '; }
-listening()    { ss -ltn 2>/dev/null | awk '{ print $4 }' | grep -qE "[:.]$1\$"; }
+listening()    { grep -qE "[:.]$1\$" < <(ss -ltn 2>/dev/null | awk '{ print $4 }'); }
 banner_ok()    { local p="$1" out; out="$(timeout 6 bash -c "exec 3<>/dev/tcp/127.0.0.1/$p && head -c 4 <&3" 2>/dev/null)"; [ "$out" = "SSH-" ]; }
-ufw_active()   { ufw status 2>/dev/null | head -1 | grep -qi 'status: active'; }
-ufw_has()      { ufw status 2>/dev/null | grep -qE "(^|[^0-9])$1/tcp"; }
+ufw_active()   { grep -qi 'status: active' <<< "$(ufw status 2>/dev/null | head -1)"; }
+ufw_has()      { grep -qE "(^|[^0-9])$1/tcp" <<< "$(ufw status 2>/dev/null)"; }
 socket_mode()  { systemctl is-active --quiet ssh.socket 2>/dev/null; }
 sshd_ok()      { sshd -t 2>/dev/null; }
 
@@ -167,7 +167,7 @@ h1 "Estado inicial"
 # ------------------------------------------- 1. caminhos só de leitura --------
 h1 "1. Caminhos só de leitura (--version, --help, --status)"
 "$SSHIELD" --version 2>&1 | tee -a "$LOG" | tail -1
-"$SSHIELD" --version 2>&1 | grep -qE 'SSHield [0-9]' && ok "--version responde" || bad "--version não devolveu versão"
+grep -qE 'SSHield [0-9]' <<< "$("$SSHIELD" --version 2>&1)" && ok "--version responde" || bad "--version não devolveu versão"
 "$SSHIELD" --help >/dev/null 2>&1 && ok "--help sai com 0" || bad "--help falhou"
 "$SSHIELD" --status >> "$LOG" 2>&1
 "$SSHIELD" --status >/dev/null 2>&1; RC=$?
@@ -237,7 +237,7 @@ else
   note "sem ssh.socket (modo serviço) — override não aplicável"
 fi
 listening "$PORT_PRE" && warn "a porta $PORT_PRE ainda escuta (só fecha no menu 9)" || note "porta $PORT_PRE já não escuta"
-if systemctl list-timers --all 2>/dev/null | grep -q 'sshield-guard'; then
+if grep -q 'sshield-guard' <<< "$(systemctl list-timers --all 2>/dev/null)"; then
   bad "guarda anti-lockout ainda pendente depois de confirmar o acesso"
 else
   ok "guarda anti-lockout cancelada depois de confirmar o acesso"
