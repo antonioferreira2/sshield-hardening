@@ -106,8 +106,8 @@ t() {
 # -----------------------------------------------------------------------------
 # Textos / Texts
 # -----------------------------------------------------------------------------
-_msg menu_title "SSHield — Assistente SSH" "SSHield — SSH assistant" \
-  "SSHield — assistant SSH" "SSHield — asistente SSH"
+_msg menu_title "SSHield %s — Assistente SSH" "SSHield %s — SSH assistant" \
+  "SSHield %s — assistant SSH" "SSHield %s — asistente SSH"
 _msg menu_text "Utilizador: %s   |   Ficheiro: %s\nEscolhe uma opção. Nada é alterado sem confirmação." \
   "User: %s   |   Config: %s\nPick an option. Nothing changes without confirmation." \
   "Utilisateur : %s   |   Fichier : %s\nChoisissez une option. Rien n'est modifié sans confirmation." "Usuario: %s   |   Fichero: %s\nElige una opción. Nada cambia sin confirmación."
@@ -562,8 +562,8 @@ _msg undo_prev "O estado anterior a este desfazer ficou guardado em:\n%s" \
   "The state before this undo was saved in:\n%s" \
   "L'état avant cette annulation a été enregistré dans :\n%s" "El estado anterior a este deshacer se guardó en:\n%s"
 
-_msg st_title "Estado do SSH" "SSH status" \
-  "État SSH" "Estado de SSH"
+_msg st_title "SSHield %s — Estado do SSH" "SSHield %s — SSH status" \
+  "SSHield %s — État SSH" "SSHield %s — Estado de SSH"
 _msg st_summary "%s verificações: %s OK, %s em falta, %s avisos." "%s checks: %s OK, %s missing, %s warnings." \
   "%s contrôles : %s OK, %s en échec, %s avertissements." "%s comprobaciones: %s OK, %s en fallo, %s avisos."
 _msg st_summary_partial "%s verificações: %s OK, %s em falta, %s avisos — sem root não dá para concluir (código 3)." \
@@ -2707,10 +2707,10 @@ status_mode() { # 0 = sem falhas, 1 = falhas, 3 = não concluído (sem root)
     out+="$(if [ "$N_BAD" -eq 0 ]; then t st_all_ok; else t st_fix; fi)"$'\n'
   fi
   if [ "$UI" = "text" ]; then
-    printf '\n%s== %s ==%s\n%s' "$UI_H" "$(t st_title)" "$UI_0" "$out"
+    printf '\n%s== %s ==%s\n%s' "$UI_H" "$(t st_title "$VERSION")" "$UI_0" "$out"
     printf '%s\n' "$(t log_note "$LOGFILE")"
   else
-    ui_textbox "$(t st_title)" "$out"
+    ui_textbox "$(t st_title "$VERSION")" "$out"
   fi
   if [ "$N_BAD" -gt 0 ]; then return 1; fi
   if [ "$partial" = 1 ]; then return 3; fi
@@ -2725,8 +2725,8 @@ _msg mon_hist "histórico" "history" \
   "historique" "historial"
 _msg mon_cores "núcleos" "cores" \
   "cœurs" "núcleos"
-_msg mon_name "SSHield monitor" "SSHield monitor" \
-  "Moniteur SSHield" "Monitor SSHield"
+_msg mon_name "SSHield %s monitor" "SSHield %s monitor" \
+  "Moniteur SSHield %s" "Monitor SSHield %s"
 _msg mon_up "up" "up" \
   "depuis" "activo"
 _msg mon_load "load" "load" \
@@ -3202,7 +3202,7 @@ mon_frame() { # largura altura -> MON_FRAME
   [ "$MON_STOTAL" -gt 0 ] && swappct=$(( (MON_STOTAL - MON_SFREE) * 100 / MON_STOTAL ))
   [ "$MON_DTOTAL" -gt 0 ] && diskpct=$(( MON_DUSED * 100 / MON_DTOTAL ))
 
-  L+=("  ${MON_CB}$(t mon_name)${MON_C0}  ${MON_CDIM}${host}${MON_C0} · ${now} · $(t mon_up) $(mon_uptime_h "${MON_UP:-0}") · $(t mon_load) ${MON_L1} ${MON_L2} ${MON_L3}")
+  L+=("  ${MON_CB}$(t mon_name "$VERSION")${MON_C0}  ${MON_CDIM}${host}${MON_C0} · ${now} · $(t mon_up) $(mon_uptime_h "${MON_UP:-0}") · $(t mon_load) ${MON_L1} ${MON_L2} ${MON_L3}")
   mon_rule "" "$w"; L+=("$MON_RULE")
 
   mon_bar "$MON_CPU" "$barw"
@@ -3335,7 +3335,7 @@ mon_run() {
 # Menu principal
 # -----------------------------------------------------------------------------
 main_menu() {
-  ui_menu "$(t menu_title)" "$(t menu_text "$ADMIN_USER" "$DROPIN")"$'\n\n'"$(t menu_monitor)" \
+  ui_menu "$(t menu_title "$VERSION")" "$(t menu_text "$ADMIN_USER" "$DROPIN")"$'\n\n'"$(t menu_monitor)" \
     "status|$(t m_status)|$(t m_status_d)" \
     "vectors|$(t m_vectors)|$(t m_vectors_d)" \
     "all|$(t m_all)|$(t m_all_d)" \
