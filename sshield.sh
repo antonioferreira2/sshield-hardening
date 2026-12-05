@@ -2897,23 +2897,21 @@ main_loop() {
 # Argumentos, preparação
 # -----------------------------------------------------------------------------
 usage() {
-  # shellcheck disable=SC2059
-  printf "$(cat <<'EOS'
-%s %s — %s
+  cat <<EOF
+$PROG $VERSION — $AUTHOR
 
-  sudo %s                    Menu interativo (PT; muda para EN com L)
-  sudo %s --status           Relatório só de leitura, para cron/CI
-  %s --monitor               Dashboard ao vivo (CPU, memória, disco, rede)
-  %s --monitor --interval 1
-  %s --dry-run               Simulação: não altera o sistema
-  %s --dry-run --sim-distro almalinux
+  sudo $SELF_CMD                    Menu interativo (PT; muda para EN com L)
+  sudo $SELF_CMD --status           Relatório só de leitura, para cron/CI
+  $SELF_CMD --monitor               Dashboard ao vivo (CPU, memória, disco, rede)
+  $SELF_CMD --monitor --interval 1
+  $SELF_CMD --dry-run               Simulação: não altera o sistema
+  $SELF_CMD --dry-run --sim-distro almalinux
                              Finge ser outra distro (ubuntu, debian,
                              rhel, centos, almalinux, rocky, fedora...)
-  %s --lang en               Arranca em inglês
-  %s --version               Versão
-  %s --help                  Esta ajuda
-EOS
-)\n" "$PROG" "$VERSION" "$AUTHOR" "$SELF_CMD" "$SELF_CMD" "$SELF_CMD" "$SELF_CMD" "$SELF_CMD" "$SELF_CMD" "$SELF_CMD" "$SELF_CMD" "$SELF_CMD"
+  $SELF_CMD --lang en               Arranca em inglês
+  $SELF_CMD --version               Versão
+  $SELF_CMD --help                  Esta ajuda
+EOF
 }
 
 setup_simulation() {
