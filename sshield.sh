@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  SSHield  —  Assistente de endurecimento de SSH para Ubuntu / Debian
-#  SSH hardening assistant for Ubuntu / Debian
+#  SSHield  —  Assistente de endurecimento de SSH multi-distro
+#  SSH hardening assistant for Ubuntu/Debian and RHEL/CentOS/AlmaLinux/Rocky
 #
 #  Autor / Author  : António Lourenço Ferreira
-#  Versão / Version: 1.0.0
+#  Versão / Version: 1.2.0
 #  Licença / License: MIT
 #
 #  Uso rápido / Quick start:
@@ -18,7 +18,7 @@
 # =============================================================================
 set -uo pipefail
 
-VERSION="1.1.0"
+VERSION="1.2.0"
 AUTHOR="António Lourenço Ferreira"
 PROG="SSHield"
 
@@ -38,8 +38,20 @@ UI_LANG="pt"
 UI="text"
 VERBOSE="${VERBOSE:-0}"
 SIM_ROOT=""
+SIM_DISTRO=""
 BK_DIR=""
 ADMIN_USER=""
+
+# Camada multi-distro (preenchida por detect_distro/detect_tools)
+DISTRO_ID="unknown"
+DISTRO_LIKE=""
+DISTRO_NAME="unknown"
+DISTRO_VER=""
+SUPPORTED=0
+FAMILY="unknown"       # debian | rhel
+PKG=""                 # apt | dnf | yum
+FIREWALL="none"        # ufw | firewalld | none
+SELINUX="Absent"       # Enforcing | Permissive | Disabled | Absent
 
 declare -A MSG_PT=() MSG_EN=()
 _msg() { MSG_PT["$1"]="$2"; MSG_EN["$1"]="$3"; }
@@ -72,7 +84,7 @@ _msg m_root "Desativar login de root" "Disable root login"
 _msg m_root_d "PermitRootLogin no" "PermitRootLogin no"
 _msg m_keys "Autenticação só por chave" "Key-only authentication"
 _msg m_keys_d "PasswordAuthentication no + KbdInteractive no" "PasswordAuthentication no + KbdInteractive no"
-_msg m_validate "Validar (sshd -t) + UFW 2222" "Validate (sshd -t) + UFW 2222"
+_msg m_validate "Validar (sshd -t) + firewall 2222" "Validate (sshd -t) + firewall 2222"
 _msg m_validate_d "Sintaxe válida e rate-limit da porta nova" "Valid syntax and rate-limit on the new port"
 _msg m_verify "Verificar configuração ativa" "Check the active configuration"
 _msg m_verify_d "sshd -T e portas em escuta" "sshd -T and listening ports"
@@ -96,11 +108,11 @@ _msg need_root_t "Precisas de sudo" "sudo is required"
 _msg need_root_text "Este script altera a configuração do SSH e as regras da firewall.\nCorre assim:\n\n    sudo ./sshield.sh" \
   "This script changes SSH configuration and firewall rules.\nRun it like this:\n\n    sudo ./sshield.sh"
 _msg unsupported_t "Distribuição não suportada" "Unsupported distribution"
-_msg unsupported_text "Detetei: %s\n\nO SSHield só altera Ubuntu 22.04/24.04 e Debian 12 (e derivados diretos).\nNesta distribuição podes usar apenas:\n\n    ./sshield.sh --status    (relatório, não altera nada)" \
-  "Detected: %s\n\nSSHield only changes Ubuntu 22.04/24.04 and Debian 12 (and close derivatives).\nOn this distribution you can only use:\n\n    ./sshield.sh --status    (report, changes nothing)"
+_msg unsupported_text "Detetei: %s\n\nO SSHield suporta a família Debian (Ubuntu, Debian, Mint, Pop, Kali...) e a família RHEL (RHEL, CentOS, AlmaLinux, Rocky, Fedora, Oracle).\nNesta distribuição podes usar apenas:\n\n    ./sshield.sh --status    (relatório, não altera nada)" \
+  "Detected: %s\n\nSSHield supports the Debian family (Ubuntu, Debian, Mint, Pop, Kali...) and the RHEL family (RHEL, CentOS, AlmaLinux, Rocky, Fedora, Oracle).\nOn this distribution you can only use:\n\n    ./sshield.sh --status    (report, changes nothing)"
 _msg no_sshd_t "OpenSSH não encontrado" "OpenSSH not found"
-_msg no_sshd_text "O servidor SSH (sshd) não está instalado.\nInstala com:  sudo apt install openssh-server" \
-  "The SSH server (sshd) is not installed.\nInstall it with:  sudo apt install openssh-server"
+_msg no_sshd_text "O servidor SSH (sshd) não está instalado.\nInstala com:  sudo apt install openssh-server   (Debian/Ubuntu)\n              sudo dnf install openssh-server   (RHEL family)" \
+  "The SSH server (sshd) is not installed.\nInstall it with:  sudo apt install openssh-server   (Debian/Ubuntu)\n                 sudo dnf install openssh-server   (RHEL family)"
 
 _msg s_backup_title "Passo 1 — Backup e ficheiro de endurecimento" "Step 1 — Backup and hardening file"
 _msg s_backup_what "Vou guardar uma cópia de:\n\n  %s\n  %s\n\nDepois crio (ou atualizo) o ficheiro:\n\n  %s\n\nEste ficheiro é incluído automaticamente pelo OpenSSH e é o único que o SSHield altera. O original nunca é apagado." \
@@ -136,8 +148,8 @@ _msg s_keys_done "Passwords desativadas. A partir de agora só entra quem tiver 
   "Passwords disabled. From now on only key holders can log in."
 
 _msg s_validate_title "Passo 5 — Validar e proteger a porta" "Step 5 — Validate and protect the port"
-_msg s_validate_what "Duas coisas antes de confiar na configuração:\n\n1. 'sshd -t' confirma que a sintaxe está correta. Se falhar, reponho o backup e reinicio com ele.\n2. Se o UFW estiver instalado, aplico 'ufw limit 2222/tcp': limita tentativas repetidas (6 em 30 s) e regista-as." \
-  "Two things before trusting the configuration:\n\n1. 'sshd -t' checks the syntax. If it fails I restore the backup and restart with it.\n2. If UFW is installed I apply 'ufw limit 2222/tcp': it throttles repeated attempts (6 in 30s) and logs them."
+_msg s_validate_what "Duas coisas antes de confiar na configuração:\n\n1. 'sshd -t' confirma que a sintaxe está correta. Se falhar, reponho o backup e reinicio com ele.\n2. Se houver firewall ativo (UFW ou firewalld), abro a porta com limite: 6 ligações por minuto em vez de um allow aberto." \
+  "Two things before trusting the configuration:\n\n1. 'sshd -t' checks the syntax. If it fails I restore the backup and restart with it.\n2. If an active firewall is present (UFW or firewalld) I open the port rate-limited: 6 connections per minute instead of a plain allow."
 _msg s_validate_ok "Sintaxe válida (sshd -t).\n%s\nServiço reiniciado." \
   "Valid syntax (sshd -t).\n%s\nService restarted."
 _msg s_validate_ok_sim "Sintaxe válida (sshd -t).\n%s\nSimulação: nada foi reiniciado." \
@@ -190,26 +202,93 @@ _msg conflict_keep "Mantive as linhas como estavam: enquanto o conflito existir,
 _msg e_title "Extras recomendados" "Recommended extras"
 _msg e_text "Todos opcionais. Cada um explica o que faz antes de aplicar." \
   "All optional. Each one explains what it does before applying."
-_msg e_ufw "Firewall UFW: negar tudo o que entra" "UFW firewall: deny all incoming"
-_msg e_ufw_d "Só a porta SSH e o que abrires ficam acessíveis" "Only the SSH port and what you open stay reachable"
+_msg e_ufw "Firewall: negar tudo o que entra" "Firewall: deny all incoming"
+_msg e_ufw_d "UFW ou firewalld, conforme a distro: só a porta SSH fica aberta" "UFW or firewalld, according to the distro: only the SSH port stays open"
+_msg e_selinux "SELinux: etiquetar a porta SSH" "SELinux: label the SSH port"
+_msg e_selinux_d "Só aparece na família RHEL; com Enforcing é obrigatório para mudar de porta" "RHEL family only; with Enforcing it is required to change the port"
+_msg e_pkg "Atualizações do sistema (update / upgrade / ambas)" "System updates (update / upgrade / both)"
+_msg e_pkg_d "Com registo de versões e reversão por operação" "Records versions and undoes each operation"
 _msg e_fail2ban "Instalar fail2ban (jail sshd)" "Install fail2ban (sshd jail)"
 _msg e_fail2ban_d "Bane IPs com tentativas falhadas repetidas" "Bans IPs with repeated failed attempts"
 _msg e_updates "Atualizações de segurança automáticas" "Automatic security updates"
-_msg e_updates_d "unattended-upgrades instala correções sozinho" "unattended-upgrades installs fixes on its own"
+_msg e_updates_d "unattended-upgrades (Debian) ou dnf-automatic/yum-cron (RHEL)" "unattended-upgrades (Debian) or dnf-automatic/yum-cron (RHEL)"
 _msg e_tuning "Afinação do sshd" "sshd tuning"
 _msg e_tuning_d "MaxAuthTries 3, LoginGraceTime 30, X11 off..." "MaxAuthTries 3, LoginGraceTime 30, X11 off..."
 _msg e_allow "AllowUsers (lista de quem pode entrar)" "AllowUsers (who may log in)"
 _msg e_allow_d "Fecha o SSH a todos os outros utilizadores" "Closes SSH to every other user"
 _msg e_back "Voltar ao menu" "Back to the menu"
 
-_msg ufw_title "Firewall UFW" "UFW firewall"
-_msg ufw_what "Vou definir:\n\n  ufw default deny incoming\n  ufw default allow outgoing\n  ufw allow %s/tcp   (SSH)\n\nO SSH é aberto ANTES de ativar a firewall, para não perderes o acesso. Se o UFW já estiver ativo, nada é cortado." \
-  "I will set:\n\n  ufw default deny incoming\n  ufw default allow outgoing\n  ufw allow %s/tcp   (SSH)\n\nSSH is opened BEFORE enabling the firewall, so you keep access. If UFW is already active nothing is cut."
-_msg ufw_enable_q "Ativar agora o UFW? (recomendado)" "Enable UFW now? (recommended)"
-_msg ufw_done "UFW ativo. Entradas: só a %s/tcp e o que abrires." "UFW active. Incoming: only %s/tcp and what you open."
+_msg fw_title "Firewall e SELinux" "Firewall and SELinux"
+_msg ufw_title "Firewall" "Firewall"
+_msg ufw_what "Vou configurar o %s:\n\n  negar todo o tráfego que entra\n  permitir o que sai\n  abrir %s/tcp   (a porta SSH atual)\n\nA porta SSH é aberta ANTES de ativar a firewall, para não perderes o acesso. Se a firewall já estiver ativa, nada é cortado." \
+  "I will configure %s:\n\n  deny all incoming traffic\n  allow outgoing\n  open %s/tcp   (the current SSH port)\n\nThe SSH port is opened BEFORE enabling the firewall, so you keep access. If the firewall is already active nothing is cut."
+_msg ufw_enable_q "Ativar agora a firewall? (recomendado)" "Enable the firewall now? (recommended)"
+_msg ufw_done "%s ativo. Entradas: só a %s/tcp e o que abrires." "%s active. Incoming: only %s/tcp and what you open."
 _msg ufw_missing "O UFW não está instalado. Instala com:  sudo apt install ufw" "UFW is not installed. Install with:  sudo apt install ufw"
-_msg ufw_other_rules "Atenção: se usas Docker, o Docker abre portas fora do UFW. Confirma com 'ss -tulpn'." \
-  "Warning: if you use Docker, Docker opens ports outside UFW. Check with 'ss -tulpn'."
+_msg fwd_missing "O firewalld não está instalado. Instala com:  sudo dnf install firewalld" "firewalld is not installed. Install with:  sudo dnf install firewalld"
+_msg fw_none "Não encontrei UFW nem firewalld. Podes instalar um pelo gestor de pacotes e voltar aqui." \
+  "I found neither UFW nor firewalld. Install one with your package manager and come back."
+_msg ufw_other_rules "Atenção: se usas Docker, o Docker abre portas fora da firewall. Confirma com 'ss -tulpn'." \
+  "Warning: if you use Docker, Docker opens ports outside the firewall. Check with 'ss -tulpn'."
+
+_msg fw_note_ufw_limit "UFW: limit %s/tcp (6 ligações/30 s)" "UFW: limit %s/tcp (6 connections/30s)"
+_msg fw_note_ufw_allow "UFW: allow %s/tcp" "UFW: allow %s/tcp"
+_msg fw_note_fwd "firewalld: limite de 6 ligações/min em %s/tcp" "firewalld: 6 connections/min limit on %s/tcp"
+_msg fw_note_fwd_allow "firewalld: allow %s/tcp (o limite não foi aceite)" "firewalld: allow %s/tcp (the limit was not accepted)"
+
+_msg selinux_block "SELinux está em Enforcing e a porta %s não ficou etiquetada como ssh_port_t. Abortei ANTES de escrever o Port — o SSH continua como estava.\n\nEtiqueta à mão:\n  sudo semanage port -a -t ssh_port_t -p tcp %s\n(se a porta já existir noutro tipo, usa -m em vez de -a)" \
+  "SELinux is Enforcing and port %s could not be labelled ssh_port_t. I stopped BEFORE writing Port — SSH is unchanged.\n\nLabel it by hand:\n  sudo semanage port -a -t ssh_port_t -p tcp %s\n(if the port already exists under another type, use -m instead of -a)"
+_msg selinux_warn "Não consegui etiquetar a porta %s como ssh_port_t (SELinux %s).\nVou continuar, mas se o SSH não arrancar é provavelmente isto.\n\nEtiqueta à mão: sudo semanage port -a -t ssh_port_t -p tcp %s" \
+  "Could not label port %s as ssh_port_t (SELinux %s).\nI will continue, but if SSH fails to start this is likely why.\n\nLabel it by hand: sudo semanage port -a -t ssh_port_t -p tcp %s"
+_msg selinux_what "Estado do SELinux: %s.\n\nVou etiquetar %s/tcp como ssh_port_t, para o sshd poder usar esta porta mesmo em Enforcing.\n\nComando: semanage port -a -t ssh_port_t -p tcp %s" \
+  "SELinux state: %s.\n\nI will label %s/tcp as ssh_port_t so sshd may use this port even in Enforcing.\n\nCommand: semanage port -a -t ssh_port_t -p tcp %s"
+_msg selinux_done "Porta %s etiquetada como ssh_port_t." "Port %s labelled ssh_port_t."
+_msg selinux_fail "Não consegui etiquetar a porta %s. Instala policycoreutils-python-utils e tenta de novo.\nLog: %s" \
+  "Could not label port %s. Install policycoreutils-python-utils and try again.\nLog: %s"
+_msg selinux_absent "SELinux não está ativo nesta máquina (estado %s). Não há etiquetas para tratar." \
+  "SELinux is not active on this machine (state %s). No labels to handle."
+
+_msg m_upd "Atualizações" "Updates"
+_msg m_upd_d "update, upgrade, ambas, verificar e reverter" "update, upgrade, both, check and undo"
+_msg pk_title "Atualizações do sistema" "System updates"
+_msg pk_act_both "ambas" "both"
+_msg pk_label "Gestor de pacotes: %s\nDistro: %s %s\n\n'update' só atualiza o índice; 'upgrade' instala; cada operação pode ser revertida." \
+  "Package manager: %s\nDistro: %s %s\n\n'update' only refreshes the index; 'upgrade' installs; each operation can be reverted."
+_msg pk_nopkg "Não encontrei apt, dnf nem yum. Instala um gestor de pacotes compatível." \
+  "I found neither apt, dnf nor yum. Install a supported package manager."
+_msg pk_what_update "Vou atualizar apenas o índice de pacotes (apt-get update / dnf makecache).\n\nNão instala nem altera nenhum pacote — por isso não há nada para reverter nesta opção." \
+  "I will refresh the package index only (apt-get update / dnf makecache).\n\nIt installs and changes nothing — so there is nothing to undo for this option."
+_msg pk_what_upgrade "Vou instalar as atualizações disponíveis (apt-get upgrade / dnf upgrade).\n\nAntes disso guardo a lista de versões instaladas, para poder reverter os pacotes que mudarem. Não remove pacotes nem instala kernels novos no Debian (apt-get upgrade não faz upgrade completo)." \
+  "I will install the available updates (apt-get upgrade / dnf upgrade).\n\nFirst I record the installed versions so the changed packages can be reverted. It removes nothing, and on Debian apt-get upgrade does not do a full dist-upgrade."
+_msg pk_what_both "Vou atualizar o índice e depois instalar as atualizações disponíveis (update + upgrade).\n\nGuardo as versões antes de começar, para poder reverter os pacotes que mudarem." \
+  "I will refresh the index and then install the available updates (update + upgrade).\n\nI record the versions first so the changed packages can be reverted."
+_msg pk_done "Operação '%s' concluída.\n\nPacotes alterados: %s\nRegisto: %s\n\nPara reverter: menu → Atualizações → 'Reverter uma operação'." \
+  "Operation '%s' finished.\n\nPackages changed: %s\nRecord: %s\n\nTo revert: menu → Updates → 'Undo an operation'."
+_msg pk_fail "A operação terminou com erro (código %s).\n\nLog: %s\n\nO que já tiver sido instalado pode reverter-se em 'Reverter uma operação'." \
+  "The operation failed (exit code %s).\n\nLog: %s\n\nAnything already installed can be reverted under 'Undo an operation'."
+_msg pk_update "update — atualizar só o índice" "update — refresh the index only"
+_msg pk_update_d "Não instala nada; não há nada para reverter" "Installs nothing; nothing to undo"
+_msg pk_upgrade "upgrade — instalar atualizações" "upgrade — install updates"
+_msg pk_upgrade_d "Guarda versões antes e permite reverter" "Records versions first and can be reverted"
+_msg pk_both "ambas — índice e atualizações" "both — index and updates"
+_msg pk_both_d "update seguido de upgrade" "update followed by upgrade"
+_msg pk_check "Ver se há atualizações" "Check for updates"
+_msg pk_check_d "Só consulta, não altera nada" "Read-only check"
+_msg pk_undo "Reverter uma operação" "Undo an operation"
+_msg pk_undo_d "Escolhe qual das operações registadas desfazer" "Choose which recorded operation to undo"
+_msg pk_undo_none "Ainda não há operações de pacotes registadas." "No package operations recorded yet."
+_msg pk_undo_text "Escolhe a operação a reverter. 'update' não alterou pacotes; 'upgrade' reverte às versões anteriores." \
+  "Choose the operation to revert. 'update' changed no packages; 'upgrade' goes back to the previous versions."
+_msg pk_undo_item "%s pacote(s)" "%s package(s)"
+_msg pk_undo_what "Vou reverter a operação registada em:\n\n%s\n\nUso 'apt-get install --allow-downgrades pkg=versão' ou 'dnf history undo'. Se já não for possível (pacote removido do repositório), o log diz o que falhou." \
+  "I will revert the operation recorded in:\n\n%s\n\nUsing 'apt-get install --allow-downgrades pkg=version' or 'dnf history undo'. If it is no longer possible (package gone from the repo) the log says what failed."
+_msg pk_undo_done "Operação revertida. Vê o log para os detalhes." "Operation reverted. See the log for details."
+_msg pk_undo_fail "Não consegui reverter tudo. Vê o log: %s" "Could not revert everything. See the log: %s"
+_msg pk_uptodate "Não há atualizações disponíveis." "No updates available."
+_msg pk_avail "Há atualizações disponíveis. Usa 'upgrade' ou 'ambas' para as instalar." \
+  "Updates are available. Use 'upgrade' or 'both' to install them."
+_msg pk_check_sim "Simulação: não consulto o índice real. A opção 'upgrade' mostraria aqui se há pacotes a atualizar." \
+  "Simulation: I do not query the real index. The 'upgrade' option would show here whether packages need updating."
 
 _msg f2b_title "fail2ban" "fail2ban"
 _msg f2b_what "O fail2ban lê os logs do SSH e bane temporariamente IPs que falham muitas vezes.\n\nVou instalar (apt), criar /etc/fail2ban/jail.d/sshd.local com:\n\n  port = %s, maxretry = 5, bantime = 1h\n\ne reiniciar o serviço." \
@@ -223,7 +302,12 @@ _msg up_title "Atualizações automáticas" "Automatic updates"
 _msg up_what "Vou instalar o unattended-upgrades e ativar a instalação automática de atualizações de segurança.\n\nNão reinicia o servidor sozinho; só instala correções." \
   "I will install unattended-upgrades and enable automatic security updates.\n\nIt does not reboot on its own; it only installs fixes."
 _msg up_done "Atualizações de segurança automáticas ativas." "Automatic security updates enabled."
-_msg up_fail "Não consegui ativar o unattended-upgrades." "Could not enable unattended-upgrades."
+_msg up_what_rhel "Vou instalar e ativar o %s nesta distro da família RHEL.\n\nEle aplica as atualizações sozinho (apply_updates = yes) e não reinicia o servidor.\n\nNo dnf é um timer (dnf-automatic.timer); no yum é um serviço (yum-cron)." \
+  "I will install and enable %s on this RHEL-family distro.\n\nIt applies updates on its own (apply_updates = yes) and does not reboot the server.\n\nOn dnf it is a timer (dnf-automatic.timer); on yum it is a service (yum-cron)."
+_msg up_done_rhel "%s ativo. Vê o log em /var/log/dnf-automatic.log ou /var/log/yum.log." \
+  "%s active. See /var/log/dnf-automatic.log or /var/log/yum.log."
+_msg up_fail "Não consegui ativar as atualizações automáticas. Vê:  systemctl status dnf-automatic.timer  (ou yum-cron)" \
+  "Could not enable automatic updates. Check:  systemctl status dnf-automatic.timer  (or yum-cron)"
 
 _msg tune_title "Afinação do sshd" "sshd tuning"
 _msg tune_what "Vou acrescentar ao 99-hardening.conf:\n\n  MaxAuthTries 3            (3 tentativas por ligação)\n  LoginGraceTime 30         (30 s para autenticar)\n  X11Forwarding no          (sem gráficos por SSH)\n  ClientAliveInterval 300   (deteta ligações mortas)\n  ClientAliveCountMax 2" \
@@ -237,8 +321,8 @@ _msg allow_bad "Utilizador(es) inexistente(s): %s\nNada foi alterado." "Unknown 
 _msg allow_done "AllowUsers = %s\nConfirma numa sessão nova antes de fechar esta." "AllowUsers = %s\nConfirm in a new session before closing this one."
 
 _msg undo_title "Desfazer" "Undo"
-_msg undo_what "Vou repor a configuração original:\n\n  • restaurar o sshd_config do último backup\n  • remover o 99-hardening.conf\n  • remover o override do ssh.socket (se existir)\n  • validar e reiniciar\n\nO fail2ban e o UFW não são desinstalados (podes removê-los com apt)." \
-  "I will restore the original configuration:\n\n  • restore sshd_config from the last backup\n  • remove 99-hardening.conf\n  • remove the ssh.socket override (if any)\n  • validate and restart\n\nfail2ban and UFW are not uninstalled (remove them with apt)."
+_msg undo_what "Vou repor a configuração original:\n\n  • restaurar o sshd_config do último backup\n  • remover o 99-hardening.conf\n  • remover o override do ssh.socket (se existir)\n  • validar e reiniciar\n\nO fail2ban e a firewall não são desinstalados nem desativados (remove-os com o gestor de pacotes da distro). As atualizações de pacotes revertem-se no menu Atualizações." \
+  "I will restore the original configuration:\n\n  • restore sshd_config from the last backup\n  • remove 99-hardening.conf\n  • remove the ssh.socket override (if any)\n  • validate and restart\n\nfail2ban and the firewall are not uninstalled or disabled (remove them with the distro package manager). Package updates are reverted under the Updates menu."
 _msg undo_none "Não encontrei backups em %s. Nada a repor." "No backups found in %s. Nothing to restore."
 _msg undo_done "Configuração original reposta.\nBackup usado: %s" "Original configuration restored.\nBackup used: %s"
 _msg undo_fail "O sshd -t falhou depois de repor o backup:\n\n%s\n\nVê o log: %s" "sshd -t failed after restoring the backup:\n\n%s\n\nSee the log: %s"
@@ -266,13 +350,20 @@ _msg st_noroot "%s: não verificável sem root" "%s: cannot check without root"
 _msg st_syntax_noroot "Sintaxe do sshd: não verificável sem root" "sshd syntax: cannot check without root"
 _msg st_noroot_hint "Corre este comando como root para verificares a configuração completa: sudo ./sshield.sh --status" \
   "Run this command as root for the full check: sudo ./sshield.sh --status"
-_msg st_ufw "UFW ativo, regra para %s" "UFW active, rule for %s"
-_msg st_ufw_partial "UFW ativo mas sem regra para %s" "UFW active but no rule for %s"
-_msg st_ufw_off "UFW inativo (firewall não protege)" "UFW inactive (firewall is not protecting)"
+_msg st_distro "Distro: %s · pacotes: %s · firewall: %s · SELinux: %s" "Distro: %s · packages: %s · firewall: %s · SELinux: %s"
+_msg st_fw "%s ativo, regra para %s" "%s active, rule for %s"
+_msg st_fw_partial "%s ativo mas sem regra para %s" "%s active but no rule for %s"
+_msg st_fw_off "%s inativo (firewall não protege)" "%s inactive (firewall is not protecting)"
+_msg st_fw_none "Sem firewall instalado (ufw ou firewalld)" "No firewall installed (ufw or firewalld)"
+_msg st_selinux_enf "SELinux Enforcing: %s etiquetada" "SELinux Enforcing: %s labelled"
+_msg st_selinux_bad "SELinux Enforcing: porta %s sem etiqueta ssh_port_t" "SELinux Enforcing: port %s not labelled ssh_port_t"
 _msg st_f2b "fail2ban ativo" "fail2ban active"
 _msg st_f2b_bad "fail2ban não ativo" "fail2ban not active"
 _msg st_up "Atualizações automáticas ativas" "Automatic updates enabled"
+_msg st_up_rhel "Atualizações automáticas ativas (%s)" "Automatic updates enabled (%s)"
 _msg st_up_bad "Atualizações automáticas em falta" "Automatic updates missing"
+_msg distro_nopkg "nenhum" "none"
+_msg distro_nofw "nenhum" "none"
 _msg st_socket "ssh.socket com override para %s" "ssh.socket overridden to %s"
 _msg st_socket_bad "ssh.socket ativo sem override (Port seria ignorado)" "ssh.socket active without override (Port would be ignored)"
 _msg st_socket_off "ssh.socket não usado (modo clássico do sshd)" "ssh.socket not used (classic sshd mode)"
@@ -434,23 +525,106 @@ ui_input() { # title prompt default
 # -----------------------------------------------------------------------------
 # Deteção do sistema
 # -----------------------------------------------------------------------------
-DISTRO_ID="unknown"; DISTRO_LIKE=""; DISTRO_NAME="unknown"; SUPPORTED=0
-
 detect_distro() {
+  # --sim-distro ID força uma família (só com --dry-run) para testar os
+  # caminhos dnf/yum/firewalld/SELinux numa máquina que não os tem.
+  if [ -n "$SIM_DISTRO" ] && $DRY_RUN; then
+    DISTRO_ID="$SIM_DISTRO"
+    case "$SIM_DISTRO" in
+      rhel|centos|centos-stream|almalinux|alma|rocky|fedora|ol|oracle|amzn|cloudlinux)
+        DISTRO_LIKE="rhel fedora"; FAMILY="rhel";;
+      *) DISTRO_LIKE="debian"; FAMILY="debian";;
+    esac
+    DISTRO_NAME="$SIM_DISTRO (simulado)"
+    DISTRO_VER="sim"
+    SUPPORTED=1
+    return
+  fi
   if $DRY_RUN; then
-    DISTRO_ID="ubuntu"; DISTRO_LIKE="debian"; DISTRO_NAME="Ubuntu 24.04 LTS (simulado)"; SUPPORTED=1
+    DISTRO_ID="ubuntu"; DISTRO_LIKE="debian"; DISTRO_NAME="Ubuntu 24.04 LTS (simulado)"; DISTRO_VER="sim"; SUPPORTED=1; FAMILY="debian"
     return
   fi
   if [ -r /etc/os-release ]; then
-    # shellcheck disable=SC1091
-    . /etc/os-release
-    DISTRO_ID="${ID:-unknown}"
-    DISTRO_LIKE="${ID_LIKE:-}"
-    DISTRO_NAME="${PRETTY_NAME:-$DISTRO_ID}"
+    # Lido com sed e não com '.': o os-release define VERSION e sobrepunha a nossa.
+    DISTRO_ID="$(sed -n 's/^ID=//p' /etc/os-release | tr -d '"' | head -n1)"
+    DISTRO_LIKE="$(sed -n 's/^ID_LIKE=//p' /etc/os-release | tr -d '"' | head -n1)"
+    DISTRO_NAME="$(sed -n 's/^PRETTY_NAME=//p' /etc/os-release | tr -d '"' | head -n1)"
+    DISTRO_VER="$(sed -n 's/^VERSION_ID=//p' /etc/os-release | tr -d '"' | head -n1)"
   fi
-  case "$DISTRO_ID $DISTRO_LIKE" in
-    *ubuntu*|*debian*) SUPPORTED=1;;
-    *) SUPPORTED=0;;
+  DISTRO_ID="${DISTRO_ID:-unknown}"
+  DISTRO_NAME="${DISTRO_NAME:-$DISTRO_ID}"
+  case "$DISTRO_ID" in
+    ubuntu|debian|linuxmint|pop|elementary|raspbian|kali|mx|zorin|neon|devuan|tuxedo)
+      FAMILY="debian";;
+    rhel|centos|centos-stream|almalinux|alma|rocky|fedora|ol|oracle|amzn|cloudlinux|virtuozzo)
+      FAMILY="rhel";;
+    *)
+      case " $DISTRO_LIKE " in
+        *debian*|*ubuntu*) FAMILY="debian";;
+        *rhel*|*fedora*|*centos*) FAMILY="rhel";;
+        *) FAMILY="unknown";;
+      esac;;
+  esac
+  case "$FAMILY" in debian|rhel) SUPPORTED=1;; *) SUPPORTED=0;; esac
+}
+
+selinux_state() {
+  if have getenforce; then getenforce 2>/dev/null || printf 'Absent'; else printf 'Absent'; fi
+}
+
+selinux_on() {
+  case "${SELINUX:-Absent}" in Enforcing|Permissive) return 0;; *) return 1;; esac
+}
+
+# Escolhe gestor de pacotes, firewall e estado do SELinux para a família detetada.
+detect_tools() {
+  case "$FAMILY" in
+    debian) if have apt-get; then PKG="apt"; else PKG=""; fi;;
+    rhel)   if have dnf; then PKG="dnf"; elif have yum; then PKG="yum"; else PKG=""; fi;;
+    *)      if have apt-get; then PKG="apt"; elif have dnf; then PKG="dnf"; elif have yum; then PKG="yum"; else PKG=""; fi;;
+  esac
+  if have firewall-cmd; then FIREWALL="firewalld"
+  elif have ufw; then FIREWALL="ufw"
+  else FIREWALL="none"; fi
+  SELINUX="$(selinux_state)"
+  # Simulação: assumir as ferramentas da família pedida, mesmo ausentes aqui.
+  if $DRY_RUN && [ -n "$SIM_DISTRO" ]; then
+    case "$FAMILY" in
+      rhel)
+        PKG="${SIM_PKG:-dnf}"
+        [ "$FIREWALL" = none ] && FIREWALL="firewalld"
+        [ "$SELINUX" = Absent ] && SELINUX="${SIM_SELINUX:-Enforcing}";;
+      *)
+        PKG="${SIM_PKG:-apt}"
+        [ "$FIREWALL" = none ] && FIREWALL="${SIM_FW:-ufw}";;
+    esac
+  fi
+  log "distro=$DISTRO_ID família=$FAMILY pkgs=$PKG firewall=$FIREWALL selinux=$SELINUX"
+}
+
+pkg_label() {
+  case "$PKG" in
+    apt) printf 'apt (Debian/Ubuntu)';;
+    dnf) printf 'dnf (RHEL family)';;
+    yum) printf 'yum (RHEL family)';;
+    *) printf '%s' "$(t distro_nopkg)";;
+  esac
+}
+
+pkg_act_label() { # update|upgrade|both
+  case "$1" in
+    update) printf 'update';;
+    upgrade) printf 'upgrade';;
+    both) printf '%s' "$(t pk_act_both)";;
+    *) printf '%s' "$1";;
+  esac
+}
+
+firewall_label() {
+  case "$FIREWALL" in
+    ufw) printf 'UFW';;
+    firewalld) printf 'firewalld';;
+    *) printf '%s' "$(t distro_nofw)";;
   esac
 }
 
@@ -785,6 +959,254 @@ ufw_has_rule() { # port
 }
 
 # -----------------------------------------------------------------------------
+# Firewall: UFW (Debian) ou firewalld (RHEL family)
+# -----------------------------------------------------------------------------
+fw_active() {
+  case "$FIREWALL" in
+    ufw) ufw_active;;
+    firewalld)
+      if $DRY_RUN; then
+        if [ -n "$SIM_DISTRO" ]; then return 0; else return 1; fi
+      fi
+      have firewall-cmd && firewall-cmd --state >/dev/null 2>&1;;
+    *) return 1;;
+  esac
+}
+
+fw_has_rule() { # port
+  local p="$1"
+  case "$FIREWALL" in
+    ufw) ufw_has_rule "$p";;
+    firewalld)
+      if $DRY_RUN; then return 1; fi
+      firewall-cmd --quiet --query-port="$p/tcp" >/dev/null 2>&1 && return 0
+      firewall-cmd --quiet --permanent --query-port="$p/tcp" >/dev/null 2>&1 && return 0
+      [ "$p" = "22" ] && firewall-cmd --quiet --query-service=ssh >/dev/null 2>&1 && return 0
+      return 1;;
+    *) return 1;;
+  esac
+}
+
+fw_open() { # port — abrir antes de mexer no sshd
+  local p="$1"
+  case "$FIREWALL" in
+    ufw) sys ufw allow "$p/tcp";;
+    firewalld)
+      sys firewall-cmd --permanent --add-port="$p/tcp" || return 1
+      sys firewall-cmd --reload || return 1;;
+    *) log "sem firewall detetado: nada a abrir"; return 0;;
+  esac
+}
+
+fw_limit() { # port -> nota (stdout)
+  local p="$1"
+  case "$FIREWALL" in
+    ufw)
+      if sys ufw limit "$p/tcp"; then printf '%s' "$(t fw_note_ufw_limit "$p")"
+      else
+        log "aviso: 'ufw limit $p/tcp' falhou; a aplicar allow"
+        sys ufw allow "$p/tcp" || log "aviso: UFW não aceitou allow $p/tcp"
+        printf '%s' "$(t fw_note_ufw_allow "$p")"
+      fi;;
+    firewalld)
+      if sys firewall-cmd --permanent --add-rich-rule="rule family=ipv4 port port=$p protocol=tcp limit value=6/m accept"; then
+        sys firewall-cmd --permanent --remove-port="$p/tcp" >/dev/null 2>&1 || true
+        sys firewall-cmd --reload >/dev/null 2>&1 || log "aviso: firewalld reload falhou"
+        printf '%s' "$(t fw_note_fwd "$p")"
+      else
+        log "aviso: rich rule falhou; a abrir a porta sem limite"
+        sys firewall-cmd --permanent --add-port="$p/tcp" >/dev/null 2>&1 || true
+        sys firewall-cmd --reload >/dev/null 2>&1 || true
+        printf '%s' "$(t fw_note_fwd_allow "$p")"
+      fi;;
+    *) printf '%s' "$(t s_validate_firewall_off)";;
+  esac
+}
+
+fw_close() { # port
+  local p="$1"
+  case "$FIREWALL" in
+    ufw)
+      if ufw_has_rule "$p"; then
+        sys ufw delete allow "$p/tcp" || true
+        sys ufw delete limit "$p/tcp" || true
+        sys ufw delete allow "$p" || true
+        sys ufw delete limit "$p" || true
+        log "regras da porta $p removidas do ufw"
+      else
+        log "sem regras da porta $p no ufw"
+      fi;;
+    firewalld)
+      sys firewall-cmd --permanent --remove-port="$p/tcp" >/dev/null 2>&1 || true
+      sys firewall-cmd --permanent --remove-rich-rule="rule family=ipv4 port port=$p protocol=tcp limit value=6/m accept" >/dev/null 2>&1 || true
+      if [ "$p" = "22" ]; then sys firewall-cmd --permanent --remove-service=ssh >/dev/null 2>&1 || true; fi
+      sys firewall-cmd --reload >/dev/null 2>&1 || true
+      log "regras da porta $p removidas do firewalld";;
+    *) log "sem firewall detetado: nada a fechar";;
+  esac
+}
+
+# -----------------------------------------------------------------------------
+# SELinux (só RHEL family; noutras distros fica 'Absent')
+# -----------------------------------------------------------------------------
+selinux_has_port() { # port
+  selinux_on || return 1
+  if $DRY_RUN; then return 1; fi
+  have semanage || return 1
+  semanage port -l 2>/dev/null | awk -v p="$1" '
+    $1 == "ssh_port_t" { n=split($3, a, ","); for (i=1;i<=n;i++) if (a[i] == p) found=1 }
+    END { exit !found }'
+}
+
+selinux_label_port() { # port
+  selinux_on || return 0
+  local p="$1"
+  if $DRY_RUN; then log "DRY-RUN: semanage port -a -t ssh_port_t -p tcp $p"; return 0; fi
+  if ! have semanage; then
+    log "semanage ausente: a instalar policycoreutils-python-utils"
+    pkg_install policycoreutils-python-utils >/dev/null 2>&1 || true
+  fi
+  have semanage || { log "semanage continua ausente"; return 1; }
+  if selinux_has_port "$p"; then sys semanage port -m -t ssh_port_t -p tcp "$p"
+  else sys semanage port -a -t ssh_port_t -p tcp "$p"; fi
+}
+
+# -----------------------------------------------------------------------------
+# Pacotes: apt (Debian) ou dnf/yum (RHEL family)
+# -----------------------------------------------------------------------------
+pkg_install() { # pkgs...
+  [ "$#" -gt 0 ] || return 0
+  case "$PKG" in
+    apt) sys_sh "DEBIAN_FRONTEND=noninteractive apt-get install -y -qq $*";;
+    dnf) sys dnf -y install "$@";;
+    yum) sys yum -y install "$@";;
+    *) log "sem gestor de pacotes conhecido"; return 1;;
+  esac
+}
+
+pkg_refresh() {
+  case "$PKG" in
+    apt) sys_sh "DEBIAN_FRONTEND=noninteractive apt-get update -qq";;
+    dnf) sys dnf -q makecache;;
+    yum) sys yum -q makecache;;
+    *) return 1;;
+  esac
+}
+
+pkg_upgrade_run() {
+  case "$PKG" in
+    apt) sys_sh "DEBIAN_FRONTEND=noninteractive apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade";;
+    dnf) sys dnf -y upgrade;;
+    yum) sys yum -y update;;
+    *) return 1;;
+  esac
+}
+
+# 0 = há atualizações; 1 = não há; 2 = não verificável (simulação)
+pkg_has_updates() {
+  local rc=0
+  if $DRY_RUN; then log "DRY-RUN: consulta de atualizações"; return 2; fi
+  case "$PKG" in
+    apt) apt-get -s -q upgrade 2>/dev/null | grep -q '^Inst ';;
+    dnf) dnf -q check-update >/dev/null 2>&1; rc=$?; [ "$rc" -eq 100 ];;
+    yum) yum -q check-update >/dev/null 2>&1; rc=$?; [ "$rc" -eq 100 ];;
+    *) return 2;;
+  esac
+}
+
+pkg_state_dir() { printf '%s/pkg' "$BACKUP_DIR"; }
+
+pkg_snapshot() { # ficheiro
+  case "$FAMILY" in
+    debian)
+      if have dpkg-query; then dpkg-query -W -f='${Package} ${Version}\n' 2>/dev/null | sort > "$1"
+      else : > "$1"; fi;;
+    rhel)
+      if have rpm; then rpm -qa --qf '%{NAME} %{VERSION}-%{RELEASE}\n' 2>/dev/null | sort > "$1"
+      else : > "$1"; fi;;
+    *) : > "$1";;
+  esac
+}
+
+# "nome versao_anterior" dos pacotes que mudaram desde o snapshot
+pkg_changed() { # dir
+  local before cur
+  before="$1/pkgs.before"
+  [ -s "$before" ] || return 0
+  cur="$(mktemp "${TMPDIR:-/tmp}/sshield-pkgs.XXXXXX")" || return 0
+  pkg_snapshot "$cur"
+  awk 'NR==FNR { old[$1]=$2; next }
+       { if ($1 in old) { if (old[$1] != $2) print $1, old[$1]; delete old[$1] } }
+       END { for (p in old) print p, old[p] }' "$before" "$cur"
+  rm -f "$cur"
+}
+
+pkg_record() { # dir action
+  local dir="$1" action="$2"
+  mkdir -p "$dir" || return 1
+  pkg_snapshot "$dir/pkgs.before" || true
+  {
+    printf 'action=%s\n' "$action"
+    printf 'pkg=%s\n' "${PKG:-none}"
+    printf 'date=%s\n' "$(date '+%Y-%m-%d %H:%M:%S')"
+    printf 'distro=%s\n' "$DISTRO_ID"
+    printf 'record=\n'
+  } > "$dir/meta"
+}
+
+pkg_meta() { # dir chave
+  [ -f "$1/meta" ] || return 1
+  sed -n "s/^$2=//p" "$1/meta" | head -n1
+}
+
+pkg_meta_set() { # dir chave valor
+  local tmp
+  tmp="$(mktemp "${TMPDIR:-/tmp}/sshield-meta.XXXXXX")" || return 1
+  awk -v k="$2" -v v="$3" 'BEGIN { d=0 }
+    $0 ~ ("^" k "=") { print k "=" v; d=1; next }
+    { print }
+    END { if (!d) print k "=" v }' "$1/meta" > "$tmp" && mv "$tmp" "$1/meta"
+}
+
+pkg_last_txn() {
+  { dnf -q history list 2>/dev/null || yum -q history list 2>/dev/null; } \
+    | awk '$1 ~ /^[0-9]+$/ { print $1; exit }'
+}
+
+# Reverte uma operação registada (update = nada a fazer; upgrade/both = versões)
+pkg_undo_dir() { # dir
+  local dir="$1" action mgr record args="" name ver n=0
+  [ -f "$dir/meta" ] || return 1
+  action="$(pkg_meta "$dir" action)"
+  mgr="$(pkg_meta "$dir" pkg)"
+  record="$(pkg_meta "$dir" record)"
+  case "$action" in
+    update)
+      log "undo de update: só o índice de pacotes tinha mudado"
+      return 0;;
+  esac
+  if { [ "$mgr" = dnf ] || [ "$mgr" = yum ]; } && [ -n "$record" ]; then
+    if sys "$mgr" -y history undo "$record"; then return 0; fi
+    log "history undo $record falhou; a reverter pacote a pacote"
+  fi
+  while read -r name ver; do
+    [ -n "${name:-}" ] || continue
+    case "$mgr" in
+      apt) args+=" $(printf '%q' "$name=$ver")";;
+      dnf) sys dnf -y downgrade "$name-$ver" || log "aviso: downgrade de $name falhou";;
+      yum) sys yum -y downgrade "$name-$ver" || log "aviso: downgrade de $name falhou";;
+    esac
+    n=$((n + 1))
+  done < <(pkg_changed "$dir")
+  if [ "$mgr" = apt ] && [ -n "$args" ]; then
+    # shellcheck disable=SC2086
+    sys_sh "DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --allow-downgrades$args" || return 1
+  fi
+  [ "$n" -gt 0 ] || log "nada a reverter (nenhum pacote mudou)"
+  return 0
+}
+
+# -----------------------------------------------------------------------------
 # Passos
 # -----------------------------------------------------------------------------
 step_backup() {
@@ -803,11 +1225,24 @@ step_port() {
   dropin_init || { ui_msgbox "$(t s_port_title)" "$(t s_port_err "$LOGFILE")"; return 1; }
 
   # firewall primeiro: nunca cortar a ligação
-  if ufw_active && ! ufw_has_rule "$SSH_PORT"; then
-    if ! sys ufw allow "$SSH_PORT/tcp"; then
-      log "abortado: UFW não aceitou allow $SSH_PORT/tcp"
+  if fw_active && ! fw_has_rule "$SSH_PORT"; then
+    if ! fw_open "$SSH_PORT"; then
+      log "abortado: $FIREWALL não aceitou abrir $SSH_PORT/tcp"
       ui_msgbox "$(t s_port_title)" "$(t s_port_err "$LOGFILE")"
       return 1
+    fi
+  fi
+
+  # SELinux: a porta nova tem de estar etiquetada como ssh_port_t antes do Port
+  if selinux_on; then
+    if ! selinux_label_port "$SSH_PORT"; then
+      if [ "$SELINUX" = Enforcing ]; then
+        log "abortado: SELinux Enforcing e sem etiqueta ssh_port_t para $SSH_PORT"
+        ui_msgbox "$(t s_port_title)" "$(t selinux_block "$SSH_PORT")"
+        return 1
+      fi
+      log "aviso: sem etiqueta ssh_port_t para $SSH_PORT (SELinux $SELINUX); a continuar"
+      ui_msgbox "$(t selinux_warn "$SSH_PORT" "$SELINUX")"
     fi
   fi
 
@@ -890,15 +1325,8 @@ step_validate() {
     return 1
   fi
 
-  if ufw_active; then
-    # limit já inclui o allow; sem regra prévia ambas são necessárias
-    if sys ufw limit "$SSH_PORT/tcp"; then
-      note="UFW: limit $SSH_PORT/tcp"
-    else
-      log "aviso: 'ufw limit $SSH_PORT/tcp' falhou; a aplicar allow"
-      sys ufw allow "$SSH_PORT/tcp" || log "aviso: UFW não aceitou allow $SSH_PORT/tcp"
-      note="UFW: allow $SSH_PORT/tcp"
-    fi
+  if fw_active; then
+    note="$(fw_limit "$SSH_PORT")"
   else
     note="$(t s_validate_firewall_off)"
   fi
@@ -955,21 +1383,13 @@ step_close22() {
     return 1
   fi
 
-  if ! ufw_active; then
+  if ! fw_active; then
     ui_msgbox "$(t s_close_title)" "$(t s_close_noufw)"
     return 0
   fi
   if ! ui_yesno "$(t confirm_t)" "$(t confirm_apply)"; then ui_msgbox "$(t confirm_t)" "$(t cancelled)"; return 1; fi
 
-  if ufw_has_rule 22; then
-    sys ufw delete allow 22/tcp || true
-    sys ufw delete limit 22/tcp || true
-    sys ufw delete allow 22 || true
-    sys ufw delete limit 22 || true
-    log "regras da porta 22 removidas"
-  else
-    log "sem regras da porta 22 no ufw"
-  fi
+  fw_close 22
   ui_msgbox "$(t s_close_title)" "$(t s_close_done "$SSH_PORT")"
   return 0
 }
@@ -992,19 +1412,56 @@ apply_all() {
 # Extras
 # -----------------------------------------------------------------------------
 extra_ufw() {
-  if ! ufw_installed; then ui_msgbox "$(t ufw_title)" "$(t ufw_missing)"; return 1; fi
-  ui_msgbox "$(t ufw_title)" "$(t ufw_what "$SSH_PORT")"
+  local tool=""
+  case "$FIREWALL" in
+    ufw)
+      if ! ufw_installed; then ui_msgbox "$(t ufw_title)" "$(t ufw_missing)"; return 1; fi
+      tool="UFW";;
+    firewalld)
+      if ! have firewall-cmd; then ui_msgbox "$(t ufw_title)" "$(t fwd_missing)"; return 1; fi
+      tool="firewalld";;
+    *)
+      ui_msgbox "$(t ufw_title)" "$(t fw_none)"
+      return 1;;
+  esac
+
+  ui_msgbox "$(t ufw_title)" "$(t ufw_what "$tool" "$SSH_PORT")"
   if ! ui_yesno "$(t confirm_t)" "$(t confirm_apply)"; then ui_msgbox "$(t confirm_t)" "$(t cancelled)"; return 1; fi
-  sys ufw allow "$SSH_PORT/tcp" || true
-  sys ufw default deny incoming || true
-  sys ufw default allow outgoing || true
-  if ufw_active; then
-    log "ufw já ativo"
-  elif ui_yesno "$(t ufw_title)" "$(t ufw_enable_q)"; then
-    sys ufw --force enable || true
+
+  if [ "$tool" = UFW ]; then
+    sys ufw allow "$SSH_PORT/tcp" || true
+    sys ufw default deny incoming || true
+    sys ufw default allow outgoing || true
+    if ufw_active; then
+      log "ufw já ativo"
+    elif ui_yesno "$(t ufw_title)" "$(t ufw_enable_q)"; then
+      sys ufw --force enable || true
+    fi
+  else
+    sys firewall-cmd --permanent --add-port="$SSH_PORT/tcp" || true
+    if [ "$SSH_PORT" = "22" ]; then sys firewall-cmd --permanent --add-service=ssh || true; fi
+    if fw_active; then
+      log "firewalld já ativo"
+      sys firewall-cmd --reload || true
+    elif ui_yesno "$(t ufw_title)" "$(t ufw_enable_q)"; then
+      sys systemctl enable --now firewalld || true
+      sys firewall-cmd --reload || true
+    fi
   fi
-  ui_msgbox "$(t ufw_title)" "$(t ufw_done "$SSH_PORT")"$'\n\n'"$(t ufw_other_rules)"
+  ui_msgbox "$(t ufw_title)" "$(t ufw_done "$tool" "$SSH_PORT")"$'\n\n'"$(t ufw_other_rules)"
   return 0
+}
+
+extra_selinux() {
+  if ! selinux_on; then ui_msgbox "$(t fw_title)" "$(t selinux_absent "$SELINUX")"; return 0; fi
+  ui_msgbox "$(t fw_title)" "$(t selinux_what "$SELINUX" "$SSH_PORT" "$SSH_PORT")"
+  if ! ui_yesno "$(t confirm_t)" "$(t confirm_apply)"; then ui_msgbox "$(t confirm_t)" "$(t cancelled)"; return 1; fi
+  if selinux_label_port "$SSH_PORT"; then
+    ui_msgbox "$(t fw_title)" "$(t selinux_done "$SSH_PORT")"
+    return 0
+  fi
+  ui_msgbox "$(t fw_title)" "$(t selinux_fail "$SSH_PORT" "$LOGFILE")"
+  return 1
 }
 
 extra_fail2ban() {
@@ -1012,7 +1469,8 @@ extra_fail2ban() {
   if ! ui_yesno "$(t confirm_t)" "$(t confirm_apply)"; then ui_msgbox "$(t confirm_t)" "$(t cancelled)"; return 1; fi
   if ! $DRY_RUN; then
     if ! have fail2ban-client; then
-      sys_sh "DEBIAN_FRONTEND=noninteractive apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq fail2ban" || true
+      pkg_refresh >/dev/null 2>&1 || true
+      pkg_install fail2ban || true
     fi
     sys mkdir -p /etc/fail2ban/jail.d || true
     if ! put_file "/etc/fail2ban/jail.d/sshd.local" "[sshd]
@@ -1040,29 +1498,156 @@ findtime = 10m
 }
 
 extra_updates() {
-  ui_msgbox "$(t up_title)" "$(t up_what)"
-  if ! ui_yesno "$(t confirm_t)" "$(t confirm_apply)"; then ui_msgbox "$(t confirm_t)" "$(t cancelled)"; return 1; fi
-  if ! $DRY_RUN; then
-    if ! dpkg -s unattended-upgrades >/dev/null 2>&1; then
-      sys_sh "DEBIAN_FRONTEND=noninteractive apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq unattended-upgrades" || true
-    fi
-    if ! put_file "/etc/apt/apt.conf.d/20auto-upgrades" 'APT::Periodic::Update-Package-Lists "1";
+  case "$FAMILY" in
+    debian)
+      ui_msgbox "$(t up_title)" "$(t up_what)"
+      if ! ui_yesno "$(t confirm_t)" "$(t confirm_apply)"; then ui_msgbox "$(t confirm_t)" "$(t cancelled)"; return 1; fi
+      if ! $DRY_RUN; then
+        if ! dpkg -s unattended-upgrades >/dev/null 2>&1; then
+          pkg_refresh >/dev/null 2>&1 || true
+          pkg_install unattended-upgrades || true
+        fi
+        if ! put_file "/etc/apt/apt.conf.d/20auto-upgrades" 'APT::Periodic::Update-Package-Lists "1";
 APT::Periodic::Unattended-Upgrade "1";
 '; then
-      ui_msgbox "$(t up_title)" "$(t up_fail)"
-      return 1
-    fi
-    sys systemctl enable --now unattended-upgrades || true
-    if dpkg -s unattended-upgrades >/dev/null 2>&1; then
+          ui_msgbox "$(t up_title)" "$(t up_fail)"
+          return 1
+        fi
+        sys systemctl enable --now unattended-upgrades || true
+        if dpkg -s unattended-upgrades >/dev/null 2>&1; then
+          ui_msgbox "$(t up_title)" "$(t up_done)"
+          return 0
+        fi
+        ui_msgbox "$(t up_title)" "$(t up_fail)"
+        return 1
+      fi
+      log "DRY-RUN: unattended-upgrades ativado"
       ui_msgbox "$(t up_title)" "$(t up_done)"
-      return 0
-    fi
-    ui_msgbox "$(t up_title)" "$(t up_fail)"
+      return 0;;
+    rhel)
+      local tool config
+      if [ "$PKG" = dnf ]; then tool="dnf-automatic"; config=/etc/dnf/automatic.conf
+      else tool="yum-cron"; config=/etc/yum/yum-cron.conf; fi
+      ui_msgbox "$(t up_title)" "$(t up_what_rhel "$tool")"
+      if ! ui_yesno "$(t confirm_t)" "$(t confirm_apply)"; then ui_msgbox "$(t confirm_t)" "$(t cancelled)"; return 1; fi
+      pkg_install "$tool" || { ui_msgbox "$(t up_title)" "$(t up_fail)"; return 1; }
+      if [ "$PKG" = dnf ]; then
+        if [ -f "$config" ]; then
+          sed -i 's/^apply_updates *=.*/apply_updates = yes/' "$config" 2>/dev/null || true
+        fi
+        sys systemctl enable --now dnf-automatic.timer || true
+        if $DRY_RUN || systemctl is-enabled dnf-automatic.timer >/dev/null 2>&1; then
+          ui_msgbox "$(t up_title)" "$(t up_done_rhel "$tool")"
+          return 0
+        fi
+      else
+        if [ -f "$config" ]; then
+          sed -i 's/^apply_updates *=.*/apply_updates = yes/' "$config" 2>/dev/null || true
+        else
+          sys_sh "printf 'apply_updates = yes\\n' >> $config" || true
+        fi
+        sys systemctl enable --now yum-cron || true
+        if $DRY_RUN || systemctl is-active yum-cron >/dev/null 2>&1; then
+          ui_msgbox "$(t up_title)" "$(t up_done_rhel "$tool")"
+          return 0
+        fi
+      fi
+      ui_msgbox "$(t up_title)" "$(t up_fail)"
+      return 1;;
+    *)
+      ui_msgbox "$(t up_title)" "$(t pk_nopkg)"
+      return 1;;
+  esac
+}
+
+pkg_action() { # update|upgrade|both
+  local action="$1" dir rc=0 changed
+  if [ -z "$PKG" ]; then ui_msgbox "$(t pk_title)" "$(t pk_nopkg)"; return 1; fi
+  case "$action" in
+    update) ui_msgbox "$(t pk_title)" "$(t pk_what_update)";;
+    upgrade) ui_msgbox "$(t pk_title)" "$(t pk_what_upgrade)";;
+    *) ui_msgbox "$(t pk_title)" "$(t pk_what_both)";;
+  esac
+  if ! ui_yesno "$(t confirm_t)" "$(t confirm_apply)"; then ui_msgbox "$(t confirm_t)" "$(t cancelled)"; return 1; fi
+
+  dir="$(pkg_state_dir)/$(date '+%Y%m%d-%H%M%S')-$action"
+  pkg_record "$dir" "$action" || log "não consegui criar $dir"
+  case "$action" in
+    update) pkg_refresh || rc=$?;;
+    upgrade) pkg_upgrade_run || rc=$?;;
+    both) pkg_refresh && pkg_upgrade_run || rc=$?;;
+  esac
+
+  if [ "$action" != "update" ] && { [ "$PKG" = dnf ] || [ "$PKG" = yum ]; }; then
+    local txn=""
+    if $DRY_RUN; then log "DRY-RUN: registaria o id de 'dnf history list'"
+    else txn="$(pkg_last_txn)"; fi
+    if [ -n "$txn" ] && [ -f "$dir/meta" ]; then pkg_meta_set "$dir" record "$txn" || true; fi
+  fi
+
+  changed="$(pkg_changed "$dir" 2>/dev/null | wc -l | tr -d ' ')"
+  if [ "$rc" -ne 0 ]; then
+    ui_msgbox "$(t pk_title)" "$(t pk_fail "$rc" "$LOGFILE")"
     return 1
   fi
-  log "DRY-RUN: unattended-upgrades ativado"
-  ui_msgbox "$(t up_title)" "$(t up_done)"
+  ui_msgbox "$(t pk_title)" "$(t pk_done "$(pkg_act_label "$action")" "$changed" "$dir")"
   return 0
+}
+
+pkg_undo_menu() {
+  local d pick dir items=() count i
+  shopt -s nullglob
+  local dirs=("$(pkg_state_dir)"/*)
+  shopt -u nullglob
+  for ((i=${#dirs[@]}-1; i>=0; i--)); do
+    d="${dirs[$i]}"
+    [ -f "$d/meta" ] || continue
+    count="$(pkg_changed "$d" 2>/dev/null | wc -l | tr -d ' ')"
+    items+=("$(basename "$d")|$(pkg_act_label "$(pkg_meta "$d" action)") · $(pkg_meta "$d" date)|$(t pk_undo_item "$count")")
+  done
+  if [ "${#items[@]}" -eq 0 ]; then ui_msgbox "$(t pk_undo)" "$(t pk_undo_none)"; return 1; fi
+  items+=("back|$(t e_back)|")
+  pick="$(ui_menu "$(t pk_undo)" "$(t pk_undo_text)" "${items[@]}")" || return 0
+  case "$pick" in back|"") return 0;; esac
+  dir="$(pkg_state_dir)/$pick"
+  ui_msgbox "$(t pk_undo)" "$(t pk_undo_what "$dir")"
+  if ! ui_yesno "$(t confirm_t)" "$(t confirm_apply)"; then ui_msgbox "$(t confirm_t)" "$(t cancelled)"; return 1; fi
+  if pkg_undo_dir "$dir"; then
+    ui_msgbox "$(t pk_undo)" "$(t pk_undo_done)"
+    return 0
+  fi
+  ui_msgbox "$(t pk_undo)" "$(t pk_undo_fail "$LOGFILE")"
+  return 1
+}
+
+updates_menu() {
+  while true; do
+    local c
+    c="$(ui_menu "$(t pk_title)" "$(t pk_label "$(pkg_label)" "$DISTRO_ID" "$DISTRO_VER")" \
+      "update|$(t pk_update)|$(t pk_update_d)" \
+      "upgrade|$(t pk_upgrade)|$(t pk_upgrade_d)" \
+      "both|$(t pk_both)|$(t pk_both_d)" \
+      "check|$(t pk_check)|$(t pk_check_d)" \
+      "undo|$(t pk_undo)|$(t pk_undo_d)" \
+      "back|$(t e_back)|")" || return 0
+    case "$c" in
+      update) pkg_action update;;
+      upgrade) pkg_action upgrade;;
+      both) pkg_action both;;
+      check)
+        if [ -z "$PKG" ]; then ui_msgbox "$(t pk_title)" "$(t pk_nopkg)"
+        else
+          pkg_has_updates
+          case $? in
+            0) ui_msgbox "$(t pk_title)" "$(t pk_avail)";;
+            1) ui_msgbox "$(t pk_title)" "$(t pk_uptodate)";;
+            *) ui_msgbox "$(t pk_title)" "$(t pk_check_sim)";;
+          esac
+        fi;;
+      undo) pkg_undo_menu;;
+      *) return 0;;
+    esac
+  done
 }
 
 extra_tuning() {
@@ -1102,19 +1687,26 @@ extra_allow_users() {
 extras_menu() {
   while true; do
     local c
-    c="$(ui_menu "$(t e_title)" "$(t e_text)" \
-      "ufw|$(t e_ufw)|$(t e_ufw_d)" \
-      "f2b|$(t e_fail2ban)|$(t e_fail2ban_d)" \
-      "upd|$(t e_updates)|$(t e_updates_d)" \
-      "tune|$(t e_tuning)|$(t e_tuning_d)" \
-      "allow|$(t e_allow)|$(t e_allow_d)" \
-      "back|$(t e_back)|")" || return 0
+    local items=("pkg|$(t e_pkg)|$(t e_pkg_d)")
+    case "$FIREWALL" in
+      ufw|firewalld) items+=("fw|$(t e_ufw)|$(t e_ufw_d)");;
+      *) [ "$FAMILY" != unknown ] && items+=("fw|$(t e_ufw)|$(t e_ufw_d)");;
+    esac
+    items+=("f2b|$(t e_fail2ban)|$(t e_fail2ban_d)")
+    items+=("upd|$(t e_updates)|$(t e_updates_d)")
+    items+=("tune|$(t e_tuning)|$(t e_tuning_d)")
+    items+=("allow|$(t e_allow)|$(t e_allow_d)")
+    if selinux_on; then items+=("selinux|$(t e_selinux)|$(t e_selinux_d)"); fi
+    items+=("back|$(t e_back)|")
+    c="$(ui_menu "$(t e_title)" "$(t e_text)" "${items[@]}")" || return 0
     case "$c" in
-      ufw) extra_ufw;;
+      pkg) updates_menu;;
+      fw) extra_ufw;;
       f2b) extra_fail2ban;;
       upd) extra_updates;;
       tune) extra_tuning;;
       allow) extra_allow_users;;
+      selinux) extra_selinux;;
       *) return 0;;
     esac
   done
@@ -1182,6 +1774,10 @@ status_build() {
   fi
   STATUS_NOROOT=$noroot
 
+  local dl
+  dl="$(t st_distro "$DISTRO_NAME" "$(pkg_label)" "$(firewall_label)" "$SELINUX")"
+  if [ "$FAMILY" = unknown ]; then st_bad "$dl"; else st_ok "$dl"; fi
+
   if [ "$noroot" = 1 ]; then st_warn "$(t st_noroot "$(basename "$DROPIN")")"
   elif [ -f "$DROPIN" ]; then st_ok "$(t st_dropin)"
   else st_bad "$(t st_dropin)"; fi
@@ -1218,10 +1814,18 @@ status_build() {
     if [ "$rc" -eq 0 ]; then st_ok "$(t st_syntax)"; else st_bad "$(t st_syntax_bad)"; fi
   fi
 
-  if ufw_active; then
-    if ufw_has_rule "$SSH_PORT"; then st_ok "$(t st_ufw "$SSH_PORT")"; else st_warn "$(t st_ufw_partial "$SSH_PORT")"; fi
+  local fwl
+  fwl="$(firewall_label)"
+  if fw_active; then
+    if fw_has_rule "$SSH_PORT"; then st_ok "$(t st_fw "$fwl" "$SSH_PORT")"; else st_warn "$(t st_fw_partial "$fwl" "$SSH_PORT")"; fi
   else
-    st_warn "$(t st_ufw_off)"
+    st_warn "$(t st_fw_off "$fwl")"
+  fi
+
+  if selinux_on; then
+    if selinux_has_port "$SSH_PORT"; then st_ok "$(t st_selinux_enf "$SSH_PORT")"
+    elif [ "$SELINUX" = Enforcing ]; then st_bad "$(t st_selinux_bad "$SSH_PORT")"
+    else st_warn "$(t st_selinux_bad "$SSH_PORT")"; fi
   fi
 
   if $DRY_RUN; then
@@ -1230,7 +1834,17 @@ status_build() {
     st_ok "$(t st_socket_off)"
   else
     if have fail2ban-client && systemctl is-active fail2ban >/dev/null 2>&1; then st_ok "$(t st_f2b)"; else st_warn "$(t st_f2b_bad)"; fi
-    if dpkg -s unattended-upgrades >/dev/null 2>&1; then st_ok "$(t st_up)"; else st_warn "$(t st_up_bad)"; fi
+    case "$FAMILY" in
+      debian)
+        if dpkg -s unattended-upgrades >/dev/null 2>&1; then st_ok "$(t st_up)"; else st_warn "$(t st_up_bad)"; fi;;
+      rhel)
+        if [ "$PKG" = yum ]; then
+          if systemctl is-active yum-cron >/dev/null 2>&1; then st_ok "$(t st_up_rhel yum-cron)"; else st_warn "$(t st_up_bad)"; fi
+        else
+          if systemctl is-enabled dnf-automatic.timer >/dev/null 2>&1; then st_ok "$(t st_up_rhel dnf-automatic.timer)"; else st_warn "$(t st_up_bad)"; fi
+        fi;;
+      *) st_warn "$(t st_up_bad)";;
+    esac
     if is_socket_activated; then
       if [ -f "$SOCKET_CONF" ]; then st_ok "$(t st_socket "$SSH_PORT")"; else st_bad "$(t st_socket_bad)"; fi
     fi
@@ -1771,6 +2385,7 @@ main_menu() {
     "validate|$(t m_validate)|$(t m_validate_d)" \
     "verify|$(t m_verify)|$(t m_verify_d)" \
     "close22|$(t m_close22)|$(t m_close22_d)" \
+    "upd|$(t m_upd)|$(t m_upd_d)" \
     "extras|$(t m_extras)|$(t m_extras_d)" \
     "undo|$(t m_undo)|$(t m_undo_d)" \
     "lang|$(t m_lang)|" \
@@ -1791,6 +2406,7 @@ main_loop() {
       validate) step_validate || true;;
       verify) step_verify || true;;
       close22) step_close22 || true;;
+      upd) updates_menu;;
       extras) extras_menu;;
       undo) undo_all || true;;
       lang) if [ "$UI_LANG" = "pt" ]; then UI_LANG="en"; else UI_LANG="pt"; fi;;
@@ -1807,14 +2423,17 @@ usage() {
   cat <<EOF
 $PROG $VERSION — $AUTHOR
 
-  sudo ./sshield.sh              Menu interativo (PT; muda para EN com L)
-  sudo ./sshield.sh --status     Relatório só de leitura, para cron/CI
-  ./sshield.sh --monitor         Dashboard ao vivo (CPU, memória, disco, rede)
+  sudo ./sshield.sh                    Menu interativo (PT; muda para EN com L)
+  sudo ./sshield.sh --status           Relatório só de leitura, para cron/CI
+  ./sshield.sh --monitor               Dashboard ao vivo (CPU, memória, disco, rede)
   ./sshield.sh --monitor --interval 1
-       ./sshield.sh --dry-run    Simulação: não altera o sistema
-       ./sshield.sh --lang en    Arranca em inglês
-       ./sshield.sh --version    Versão
-       ./sshield.sh --help       Esta ajuda
+  ./sshield.sh --dry-run               Simulação: não altera o sistema
+  ./sshield.sh --dry-run --sim-distro almalinux
+                                       Finge ser outra distro (ubuntu, debian,
+                                       rhel, centos, almalinux, rocky, fedora...)
+  ./sshield.sh --lang en               Arranca em inglês
+  ./sshield.sh --version               Versão
+  ./sshield.sh --help                  Esta ajuda
 EOF
 }
 
@@ -1871,6 +2490,8 @@ parse_args() {
       --status) STATUS_ONLY=true;;
       --monitor) MONITOR_ONLY=true;;
       --interval) shift; MON_INTERVAL="${1:-2}";;
+      --sim-distro|--sim) shift; SIM_DISTRO="$(printf '%s' "${1:-}" | tr 'A-Z' 'a-z')";;
+      --sim-distro=*|--sim=*) SIM_DISTRO="$(printf '%s' "${1#*=}" | tr 'A-Z' 'a-z')";;
       --lang) shift; UI_LANG="${1:-pt}";;
       --lang=*) UI_LANG="${1#*=}";;
       --pt|--portugues) UI_LANG="pt";;
@@ -1883,6 +2504,10 @@ parse_args() {
     shift
   done
   case "$UI_LANG" in pt|en) ;; *) UI_LANG="pt";; esac
+  if [ -n "$SIM_DISTRO" ] && ! $DRY_RUN; then
+    printf 'Opção --sim-distro só funciona com --dry-run / --sim-distro requires --dry-run\n' >&2
+    exit 2
+  fi
 }
 
 main() {
@@ -1894,6 +2519,7 @@ main() {
   $DRY_RUN && setup_simulation
   log_init
   detect_distro
+  detect_tools
   ADMIN_USER="$(detect_admin_user)"
   log "início: $PROG $VERSION (lang=$UI_LANG dry=$DRY_RUN user=$ADMIN_USER)"
 

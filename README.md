@@ -3,7 +3,7 @@
 **Endurece o SSH de um servidor Ubuntu/Debian em minutos — sem te trancares fora.**
 *Harden SSH on an Ubuntu/Debian server in minutes — without locking yourself out.*
 
-Autor / Author: **António Lourenço Ferreira** · Licença / License: MIT · Versão / Version: 1.1.0
+Autor / Author: **António Lourenço Ferreira** · Licença / License: MIT · Versão / Version: 1.2.0
 
 ---
 
@@ -16,14 +16,16 @@ O SSHield é um único script Bash que aplica, passo a passo e com confirmação
 | # | Passo | O que faz |
 |---|-------|-----------|
 | 1 | Backup + `99-hardening.conf` | Guarda `sshd_config` e `sshd_config.d/`, cria o drop-in que o script controla |
-| 2 | Porta 2222 | Muda a porta e trata do `ssh.socket` do Ubuntu 22.10+ |
+| 2 | Porta 2222 | Muda a porta e trata do `ssh.socket` do Ubuntu 22.10+ e da etiqueta `ssh_port_t` no SELinux |
 | 3 | Sem root | `PermitRootLogin no` |
 | 4 | Só chave | `PasswordAuthentication no` e `KbdInteractiveAuthentication no` |
-| 5 | Validar + firewall | `sshd -t` e `ufw limit 2222/tcp` antes de reiniciar |
+| 5 | Validar + firewall | `sshd -t` e `ufw limit` ou `firewall-cmd` (rich rule com limite) antes de reiniciar |
 | 6 | Verificar | `sshd -T` e `ss -tulnp` para confirmar a porta e as opções ativas |
 | 7 | Fechar a 22 | Só depois de confirmares que entras pela 2222 numa segunda sessão |
 
-Extras opcionais: UFW com política `deny incoming`, fail2ban (jail `sshd`), atualizações automáticas de segurança, `MaxAuthTries 3`, `LoginGraceTime 30`, `X11Forwarding no`, `ClientAliveInterval`, `AllowUsers`, e **Desfazer** (repõe o último backup).
+Extras opcionais: UFW ou firewalld com política `deny incoming`, SELinux (etiquetar a porta SSH), fail2ban (jail `sshd`), atualizações automáticas de segurança (`unattended-upgrades` ou `dnf-automatic`/`yum-cron`), `MaxAuthTries 3`, `LoginGraceTime 30`, `X11Forwarding no`, `ClientAliveInterval`, `AllowUsers`, e **Desfazer** (repõe o último backup).
+
+O menu **Atualizações** tem três escolhas — `update` (só o índice), `upgrade` (instala) e **ambas** — e regista cada operação para poder ser revertida individualmente.
 
 Também tem um modo **verificar estado** (só leitura, ✅/❌/⚠️) que podes correr por cron ou CI com `--status` — sai com código 1 se algum controlo estiver em falta.
 
@@ -42,6 +44,7 @@ Não há dependências a instalar: usa `whiptail` (ou `dialog`) se existirem e, 
 ```bash
 sudo ./sshield.sh              # menu interativo (português; opção 12 muda para inglês)
 sudo ./sshield.sh --dry-run    # simulação: mostra tudo, não altera nada
+./sshield.sh --dry-run --sim-distro almalinux  # simula a família RHEL (dnf/firewalld/SELinux) em qualquer máquina
 sudo ./sshield.sh --status     # relatório de estado, sem alterações (pode correr sem root)
 sudo ./sshield.sh --lang en    # arrancar em inglês
 sudo ./sshield.sh --version
@@ -72,20 +75,38 @@ Teclas: `q` sair, `+`/`-` aumentar/diminuir o intervalo, `r` limpar o histórico
 
 - Recusa alterações sem root.
 - Valida sempre com `sshd -t` antes de reiniciar; se falhar, repõe o snapshot e reinicia com a configuração anterior. Se a reposição também falhar, di-lo e indica o caminho do backup em vez de deixar o sistema a meio.
-- Abre a porta nova no UFW antes de mexer na firewall.
+- Abre a porta nova no UFW/firewalld **antes** de mexer na firewall e etiqueta-a no SELinux.
 - Deteta `ssh.socket` e cria o override `ListenStream=2222` em vez de falhar em silêncio.
 - Verifica a precedência de `sshd_config.d/*.conf` (o primeiro valor ganha) e avisa/corrige conflitos como o `50-cloud-init.conf`; se recusares, o passo para em vez de fingir que a opção ficou ativa.
 - Regista tudo em `/var/log/sshield.log`.
 
 ### Compatibilidade
 
-Pensado e verificado para **Ubuntu 22.04, 24.04 e Debian 12**. Noutras distribuições (Fedora, Arch, …) avisa e não altera nada.
+Ao arrancar, deteta a distribuição em `/etc/os-release` e adapta menus, mensagens e ferramentas:
+
+- **Família Debian** (Ubuntu, Debian, Linux Mint, Pop!_OS, …): `apt`, `ufw`, `unattended-upgrades`.
+- **Família RHEL** (RHEL, CentOS Stream, AlmaLinux, Rocky, Fedora, Oracle Linux): `dnf` (ou `yum`), `firewalld`, SELinux (`semanage port -a -t ssh_port_t`), `dnf-automatic`/`yum-cron`.
+- Só aparecem no menu os extras que fazem sentido: firewall apenas se existir (ou para instalar), SELinux apenas quando está ativo.
+
+Validado em **Ubuntu 22.04** e em modo `--dry-run` com `--sim-distro` para AlmaLinux/Rocky e Debian. Noutras distribuições avisa e não altera nada.
 
 > **Nota honesta:** o script foi validado com `bash -n`, `shellcheck` e em modo `--dry-run` com uma raiz simulada (sshd_config ao estilo Debian, `50-cloud-init.conf`, `ssh.socket`). Não foi testado num servidor Linux real durante o desenvolvimento — testa primeiro numa VM ou contentor.
 
+### Atualizações do sistema
+
+Menu → **Atualizações** (ou `Extras → Atualizações do sistema`):
+
+| Escolha | O que faz | Reversão |
+|---------|-----------|----------|
+| `update` | Atualiza só o índice (`apt-get update` / `dnf makecache`) | Nada a reverter — não instala pacotes |
+| `upgrade` | Instala as atualizações (`apt-get upgrade` / `dnf upgrade`) | Guarda as versões antes e instala-as de novo |
+| **ambas** | `update` seguido de `upgrade` | Reverte como o `upgrade` |
+
+Antes de cada operação o script grava `pkgs.before` (versões de todos os pacotes) em `/var/backups/sshield/pkg/<data>-<ação>/`, com `meta` (`action`, `date`, `record`). A reversão (`Reverter uma operação`) usa `dnf history undo <id>` na família RHEL e `apt-get install --allow-downgrades pkg=versão` na Debian. Em modo `--dry-run` tudo é registado no log sem alterar o sistema.
+
 ### Desfazer
 
-Menu → **Desfazer (repor backup)**. Guarda primeiro o estado atual em `pre-undo-<data>`, repõe o `sshd_config` e os ficheiros de `sshd_config.d/` do último backup, remove o drop-in e o override do `ssh.socket`, valida e reinicia (se a validação falhar, volta ao estado `pre-undo`). O UFW e o fail2ban não são desinstalados.
+Menu → **Desfazer (repor backup)**. Guarda primeiro o estado atual em `pre-undo-<data>`, repõe o `sshd_config` e os ficheiros de `sshd_config.d/` do último backup, remove o drop-in e o override do `ssh.socket`, valida e reinicia (se a validação falhar, volta ao estado `pre-undo`). O UFW/firewalld e o fail2ban não são desinstalados, e as atualizações de pacotes revertem-se no menu **Atualizações**.
 
 ### Vídeos
 
@@ -105,9 +126,11 @@ MIT — usa, altera e partilha. Sem garantias: testa antes de aplicar em produç
 
 ### What it is
 
-SSHield is a single Bash script that applies basic OpenSSH hardening step by step, asking for confirmation at every change: backup + a `99-hardening.conf` drop-in, SSH port 2222, no root login, key-only authentication, `sshd -t` validation plus a UFW rate-limit before restarting, a check of the active config, and closing port 22 only after you confirm a second session on 2222.
+SSHield is a single Bash script that applies basic OpenSSH hardening step by step, asking for confirmation at every change: backup + a `99-hardening.conf` drop-in, SSH port 2222 (plus the SELinux `ssh_port_t` label where it applies), no root login, key-only authentication, `sshd -t` validation plus a UFW or firewalld rate-limit before restarting, a check of the active config, and closing port 22 only after you confirm a second session on 2222.
 
-Optional extras: UFW with a `deny incoming` policy, fail2ban (`sshd` jail), automatic security updates, `MaxAuthTries 3`, `LoginGraceTime 30`, `X11Forwarding no`, `ClientAliveInterval`, `AllowUsers`, and an **Undo** option that restores the last backup.
+Optional extras: UFW or firewalld with a `deny incoming` policy, SELinux port labelling, fail2ban (`sshd` jail), automatic security updates (`unattended-upgrades` or `dnf-automatic`/`yum-cron`), `MaxAuthTries 3`, `LoginGraceTime 30`, `X11Forwarding no`, `ClientAliveInterval`, `AllowUsers`, and an **Undo** option that restores the last backup.
+
+The **Updates** menu offers three choices — `update` (index only), `upgrade` (install) and **both** — and records each operation so it can be reverted on its own.
 
 A read-only **status** mode (✅/❌/⚠️) can be run from cron or CI with `--status` — it exits with code 1 when any check fails.
 
@@ -126,6 +149,7 @@ No dependencies to install: it uses `whiptail` (or `dialog`) when available and 
 ```bash
 sudo ./sshield.sh              # interactive menu (Portuguese; option 12 switches to English)
 sudo ./sshield.sh --dry-run    # simulation: shows everything, changes nothing
+./sshield.sh --dry-run --sim-distro almalinux  # simulate the RHEL family (dnf/firewalld/SELinux) anywhere
 sudo ./sshield.sh --status     # status report only (works without root)
 sudo ./sshield.sh --lang en    # start in English
 sudo ./sshield.sh --version
@@ -156,16 +180,38 @@ Keys: `q` quit, `+`/`-` change the interval, `r` clear the history. On a server,
 
 - Refuses to change anything without root.
 - Always validates with `sshd -t` before restarting; on failure it restores the snapshot and restarts with the previous configuration. If the restore itself fails, it says so and prints the backup path instead of leaving the system half-applied.
-- Opens the new port in UFW before touching the firewall.
+- Opens the new port in UFW/firewalld **before** touching the firewall and labels it in SELinux.
 - Detects socket-activated SSH and creates the `ListenStream=2222` override instead of silently failing.
 - Checks `sshd_config.d/*.conf` precedence (first value wins) and fixes conflicts such as `50-cloud-init.conf`; if you decline, the step stops instead of pretending the option took effect.
 - Logs everything to `/var/log/sshield.log`.
 
 ### Compatibility and testing
 
-Targets **Ubuntu 22.04, 24.04 and Debian 12**. On other distributions it warns and changes nothing.
+On start-up it detects the distribution from `/etc/os-release` and adapts menus, messages and tools:
+
+- **Debian family** (Ubuntu, Debian, Linux Mint, Pop!_OS, …): `apt`, `ufw`, `unattended-upgrades`.
+- **RHEL family** (RHEL, CentOS Stream, AlmaLinux, Rocky, Fedora, Oracle Linux): `dnf` (or `yum`), `firewalld`, SELinux (`semanage port -a -t ssh_port_t`), `dnf-automatic`/`yum-cron`.
+- Only the extras that make sense are shown: firewall when one exists (or can be installed), SELinux only when it is active.
+
+Validated on **Ubuntu 22.04** and in `--dry-run` with `--sim-distro` for AlmaLinux/Rocky and Debian. On other distributions it warns and changes nothing.
 
 > **Honest note:** validated with `bash -n`, `shellcheck` and `--dry-run` against a simulated root (Debian-like sshd_config, `50-cloud-init.conf`, `ssh.socket`). It has not been run on a real Linux server during development — try it on a VM or container first.
+
+### System updates
+
+Menu → **Updates** (or `Extras → System updates`):
+
+| Choice | What it does | Revert |
+|--------|--------------|--------|
+| `update` | Refreshes the package index only (`apt-get update` / `dnf makecache`) | Nothing to revert — no packages installed |
+| `upgrade` | Installs the updates (`apt-get upgrade` / `dnf upgrade`) | Saves the previous versions and installs them again |
+| **both** | `update` followed by `upgrade` | Reverts like `upgrade` |
+
+Before each operation the script writes `pkgs.before` (every installed version) to `/var/backups/sshield/pkg/<date>-<action>/`, with a `meta` file (`action`, `date`, `record`). Reverting (`Revert an operation`) uses `dnf history undo <id>` on the RHEL family and `apt-get install --allow-downgrades pkg=version` on Debian. Under `--dry-run` everything is logged without changing the system.
+
+### Undo
+
+Menu → **Undo (restore backup)**. It first saves the current state as `pre-undo-<date>`, restores `sshd_config` and the `sshd_config.d/` files from the last backup, removes the drop-in and the `ssh.socket` override, validates and restarts (if validation fails it goes back to the `pre-undo` state). UFW/firewalld and fail2ban are not uninstalled, and package updates are reverted from the **Updates** menu instead.
 
 ### Videos
 
