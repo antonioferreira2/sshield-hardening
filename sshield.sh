@@ -1,20 +1,22 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  SSHield  —  Assistente de endurecimento de SSH multi-distro
-#  SSH hardening assistant for Ubuntu/Debian and RHEL/CentOS/AlmaLinux/Rocky
+#  SSHield  —  Multi-distro SSH hardening assistant
+#  Ubuntu/Debian and RHEL/CentOS/AlmaLinux/Rocky
 #
-#  Autor / Author  : António Lourenço Ferreira
-#  Versão / Version: 1.2.0
-#  Licença / License: MIT
+#  Author : António Lourenço Ferreira
+#  Version: 1.2.0
+#  License: MIT
 #
-#  Uso rápido / Quick start:
-#     sudo ./sshield.sh              # menu interativo / interactive menu
-#     sudo ./sshield.sh --status     # relatório só de leitura (cron/CI)
-#     ./sshield.sh --dry-run         # simulação, não altera o sistema
+#  Quick start:
+#     sudo ./sshield.sh              # interactive menu
+#     sudo ./sshield.sh --status     # read-only report (cron/CI)
+#     ./sshield.sh --vectors         # escalation vectors recap
+#     ./sshield.sh --monitor         # live dashboard
+#     ./sshield.sh --dry-run         # simulation, changes nothing
 #
-#  O que faz: backup, porta 2222, sem root, só chave, validação com sshd -t,
-#  UFW com rate-limit, deteção de ssh.socket (Ubuntu 22.10+) e de
-#  sshd_config.d/50-cloud-init.conf, extras (fail2ban, updates) e desfazer.
+#  What it does: backup, port 2222, no root login, key-only auth, validation
+#  with sshd -t, UFW with rate-limit, detection of ssh.socket (Ubuntu 22.10+)
+#  and sshd_config.d/50-cloud-init.conf, extras (fail2ban, updates) and undo.
 # =============================================================================
 set -uo pipefail
 

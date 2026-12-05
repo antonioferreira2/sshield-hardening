@@ -1,28 +1,27 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  SSHield — teste guiado num servidor Linux real (com verificação e desfazer)
+#  SSHield — guided test on a real Linux server (with checks and undo)
 #
-#  O que faz, por esta ordem:
-#    1. pré-voo: root, distro suportada, sshd válido  (não altera nada)
-#    2. caminhos só de leitura: --version, --help, --status, --dry-run,
-#       --monitor (um frame, sem alterar nada)
-#    3. menu 3  Backup             → confirma snapshot + drop-in criado
-#    4. menu 4  Porta 2222         → confirma sshd -t, escuta em 2222, UFW
-#    5. menu 7  Validar            → confirma reload e regra de firewall
-#    6. menu 5  Root / menu 6  Chaves → só com --with-lockdown (desliga a
-#       autenticação por password; por omissão fica de fora para não arriscar
-#       fechar-te fora do servidor)
-#    7. menu 9  Fechar 22          → só com --with-close22
-#    8. menu Desfazer              → confirma reposição byte a byte
-#       (as posições do menu são lidas do sshield.sh, não fixadas aqui)
-#    9. limpeza: remove o que o teste criou e volta ao estado inicial
+#  What it does, in order:
+#    1. pre-flight: root, supported distro, valid sshd  (changes nothing)
+#    2. read-only paths: --version, --help, --status, --dry-run,
+#       --monitor (one frame, changes nothing)
+#    3. menu Backup             → checks snapshot + drop-in created
+#    4. menu Change port 2222   → checks sshd -t, listening on 2222, UFW
+#    5. menu Validate           → checks reload and firewall rule
+#    6. menu Root / menu Keys   → only with --with-lockdown (turns password
+#       auth off; left out by default so you cannot lock yourself out)
+#    7. menu Close 22           → only with --with-close22
+#    8. menu Undo               → checks byte-for-byte restore
+#       (menu positions are read from sshield.sh, not hard-coded here)
+#    9. cleanup: removes what the test created and returns to the start state
 #
-#  Uso:   sudo bash sshield_selftest.sh
-#         sudo bash sshield_selftest.sh --with-close22 --with-lockdown
+#  Usage:  sudo bash sshield_selftest.sh
+#          sudo bash sshield_selftest.sh --with-close22 --with-lockdown
 #
-#  Antes de começar: abre uma SEGUNDA sessão SSH (ou a consola do fornecedor)
-#  e deixa-a aberta. Esta sessão não cai ao mudar de porta, mas se algo correr
-#  mal é por essa segunda que recuperas.
+#  Before you start: open a SECOND SSH session (or the provider console) and
+#  leave it open. This session survives the port change, but that second one
+#  is how you recover if something goes wrong.
 # =============================================================================
 set -uo pipefail
 
@@ -44,7 +43,7 @@ for arg in "$@"; do
   case "$arg" in
     --with-close22)  WITH_CLOSE22=true ;;
     --with-lockdown) WITH_LOCKDOWN=true ;;
-    -h|--help) sed -n '2,26p' "${BASH_SOURCE[0]}"; exit 0 ;;
+    -h|--help) sed -n '2,25p' "${BASH_SOURCE[0]}"; exit 0 ;;
     *) printf 'opção desconhecida: %s\n' "$arg" >&2; exit 2 ;;
   esac
 done
