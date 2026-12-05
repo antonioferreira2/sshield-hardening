@@ -2142,9 +2142,9 @@ step_validate() {
   if is_socket_activated; then
     if ! verify_effective "$(t s_validate_title)" "$SSH_PORT"; then return 1; fi
   else
-    local vport
-    vport="$(effective Port)"; vport="${vport:-22}"
-    if ! verify_effective "$(t s_validate_title)" "$vport" "Port=$vport"; then return 1; fi
+    # Compara com a porta que o script pretende, não com a efetiva: ler a
+    # efetiva e compará-la consigo própria nunca detetaria divergências.
+    if ! verify_effective "$(t s_validate_title)" "$SSH_PORT" "Port=$SSH_PORT"; then return 1; fi
   fi
   if $DRY_RUN; then
     ui_msgbox "$(t s_validate_title)" "$(t s_validate_ok_sim "$note")"
