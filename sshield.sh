@@ -3716,6 +3716,7 @@ $ttl
   sudo $SELF_CMD --status           Relatório de estado, só de leitura (cron/CI)
   $SELF_CMD --vectors               Resumo dos vectores de escalada
   $SELF_CMD --cancel-guard          Cancela a guarda anti-lockout pendente
+  $SELF_CMD --restore-guard <dir>   Repõe esse snapshot e reabre a 22 (corrido pela guarda)
   $SELF_CMD --monitor               Painel ao vivo (CPU, memória, disco, rede)
   $SELF_CMD --monitor --interval 1
   $SELF_CMD --dry-run               Simulação: não altera nada
@@ -3735,6 +3736,7 @@ $ttl
   sudo $SELF_CMD --status           Rapport d'état, en lecture seule (cron/CI)
   $SELF_CMD --vectors               Résumé des vecteurs d'escalade
   $SELF_CMD --cancel-guard          Annule la garde anti-verrouillage en attente
+  $SELF_CMD --restore-guard <dir>   Restaure ce snapshot et rouvre le 22 (lancé par la garde)
   $SELF_CMD --monitor               Tableau de bord en direct (CPU, mémoire, disque, réseau)
   $SELF_CMD --monitor --interval 1
   $SELF_CMD --dry-run               Simulation : ne modifie rien
@@ -3755,6 +3757,7 @@ $ttl
   sudo $SELF_CMD --status           Informe de estado, solo lectura (cron/CI)
   $SELF_CMD --vectors               Resumen de los vectores de escalada
   $SELF_CMD --cancel-guard          Cancela la guarda anti-bloqueo pendiente
+  $SELF_CMD --restore-guard <dir>   Restaura ese snapshot y reabre el 22 (lo ejecuta la guarda)
   $SELF_CMD --monitor               Panel en vivo (CPU, memoria, disco, red)
   $SELF_CMD --monitor --interval 1
   $SELF_CMD --dry-run               Simulación: no cambia nada
@@ -3774,6 +3777,7 @@ $ttl
   sudo $SELF_CMD --status           Read-only status report (cron/CI)
   $SELF_CMD --vectors               Escalation vectors recap
   $SELF_CMD --cancel-guard          Cancel the pending anti-lockout guard
+  $SELF_CMD --restore-guard <dir>   Restore that snapshot and reopen 22 (run by the guard)
   $SELF_CMD --monitor               Live dashboard (CPU, memory, disk, network)
   $SELF_CMD --monitor --interval 1
   $SELF_CMD --dry-run               Simulation: changes nothing
