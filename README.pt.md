@@ -22,6 +22,8 @@ O SSHield é um único script Bash que aplica, passo a passo e com confirmação
 | 6 | Verificar | `sshd -T` e `ss -tulnp` para confirmar a porta e as opções ativas |
 | 7 | Fechar a 22 | Só depois de confirmares que entras pela 2222 numa segunda sessão |
 
+Cada passo que altera a configuração do sshd confirma o estado efetivo com `sshd -T` (e, quando o serviço é reiniciado, se a porta está mesmo à escuta) e repõe o snapshot do passo se divergir do pretendido; em modo `ssh.socket` a diretiva `Port` é ignorada, por isso a confirmação segue o `ListenStream` e o listener do socket.
+
 Extras opcionais: UFW ou firewalld com política `deny incoming`, SELinux (etiquetar a porta SSH), fail2ban (jail `sshd`), atualizações automáticas de segurança (`unattended-upgrades` ou `dnf-automatic`/`yum-cron`), `MaxAuthTries 3`, `LoginGraceTime 30`, `X11Forwarding no`, `ClientAliveInterval`, `AllowUsers`, e **Desfazer** (repõe o último backup).
 
 O menu **Atualizações** tem três escolhas — `update` (só o índice), `upgrade` (instala) e **ambas** — e regista cada operação para poder ser revertida individualmente.
@@ -103,6 +105,7 @@ Teclas: `q` sair, `+`/`-` aumentar/diminuir o intervalo, `r` limpar o histórico
 
 - Recusa alterações sem root.
 - Valida sempre com `sshd -t` antes de reiniciar; se falhar, repõe o snapshot e reinicia com a configuração anterior. Se a reposição também falhar, di-lo e indica o caminho do backup em vez de deixar o sistema a meio.
+- Confirma o estado efetivo depois de cada passo (`sshd -T` e, após um reinício, a porta à escuta) e repõe o snapshot se divergir; em modo `ssh.socket` confirma o listener do socket em vez da linha `Port`, que essa unidade ignora.
 - Abre a porta nova no UFW/firewalld **antes** de mexer na firewall e etiqueta-a no SELinux.
 - Deteta `ssh.socket` e cria o override `ListenStream=2222` em vez de falhar em silêncio.
 - Verifica a precedência de `sshd_config.d/*.conf` (o primeiro valor ganha) e avisa/corrige conflitos como o `50-cloud-init.conf`; se recusares, o passo para em vez de fingir que a opção ficou ativa.

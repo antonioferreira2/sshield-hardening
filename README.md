@@ -10,7 +10,7 @@ Author: **António Lourenço Ferreira** · License: MIT · Version: 1.2.1
 
 ## What it is
 
-SSHield is a single Bash script that applies basic OpenSSH hardening step by step, asking for confirmation at every change: backup + a `99-hardening.conf` drop-in, SSH port 2222 (plus the SELinux `ssh_port_t` label where it applies), no root login, key-only authentication, `sshd -t` validation plus a UFW or firewalld rate-limit before restarting, a check of the active config, and closing port 22 only after you confirm a second session on 2222.
+SSHield is a single Bash script that applies basic OpenSSH hardening step by step, asking for confirmation at every change: backup + a `99-hardening.conf` drop-in, SSH port 2222 (plus the SELinux `ssh_port_t` label where it applies), no root login, key-only authentication, `sshd -t` validation plus a UFW or firewalld rate-limit before restarting, a check of the active config, and closing port 22 only after you confirm a second session on 2222. Every step that edits sshd configuration then checks the effective state with `sshd -T` (and, when the service was reloaded, that the port is actually listening) and restores the step snapshot if it differs from what was intended; with socket-activated SSH (`ssh.socket`) the `Port` directive is ignored, so the check follows the socket's `ListenStream` and listener instead.
 
 Optional extras: UFW or firewalld with a `deny incoming` policy, SELinux port labelling, fail2ban (`sshd` jail), automatic security updates (`unattended-upgrades` or `dnf-automatic`/`yum-cron`), `MaxAuthTries 3`, `LoginGraceTime 30`, `X11Forwarding no`, `ClientAliveInterval`, `AllowUsers`, and an **Undo** option that restores the last backup.
 
@@ -93,6 +93,7 @@ Keys: `q` quit, `+`/`-` change the interval, `r` clear the history. On a server,
 
 - Refuses to change anything without root.
 - Always validates with `sshd -t` before restarting; on failure it restores the snapshot and restarts with the previous configuration. If the restore itself fails, it says so and prints the backup path instead of leaving the system half-applied.
+- Confirms the effective state after each step (`sshd -T`, plus the listening port after a reload) and restores the snapshot on any divergence; in `ssh.socket` mode it checks the socket's listener instead of the `Port` line, which that unit ignores.
 - Opens the new port in UFW/firewalld **before** touching the firewall and labels it in SELinux.
 - Detects socket-activated SSH and creates the `ListenStream=2222` override instead of silently failing.
 - Checks `sshd_config.d/*.conf` precedence (first value wins) and fixes conflicts such as `50-cloud-init.conf`; if you decline, the step stops instead of pretending the option took effect.
