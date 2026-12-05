@@ -2,6 +2,8 @@
 
 **Harden SSH on an Ubuntu/Debian server in minutes — without locking yourself out.**
 
+*Leia isto em [português](README.pt.md).*
+
 Author: **António Lourenço Ferreira** · License: MIT · Version: 1.2.0
 
 ---
