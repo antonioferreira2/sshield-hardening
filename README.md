@@ -62,12 +62,19 @@ sudo ./sshield.sh --dry-run    # simulation: shows everything, changes nothing
 ./sshield.sh --dry-run --sim-distro almalinux  # simulate the RHEL family (dnf/firewalld/SELinux) anywhere
 sudo ./sshield.sh --status     # status report only (works without root, but exits 3: it cannot check everything)
 sudo ./sshield.sh --vectors    # recap of the six escalation vectors, with each one's state
+sudo ./sshield.sh --cancel-guard  # drop a pending anti-lockout restore once you confirmed access
+sudo ./sshield.sh --restore-guard /var/backups/sshield/<snapshot>
+                               # what the guard timer runs: restore that snapshot, reopen 22
 sudo ./sshield.sh --lang pt    # start in Portuguese (en|pt|fr|es; English by default)
 sudo ./sshield.sh --version
 sudo ./sshield.sh --help
 ```
 
 The interface is **English by default**, with `pt`, `fr` and `es` selectable (`--lang` or option 14 in the menu, which cycles en → pt → fr → es). The menu, dialogs, status report, escalation audit and monitor are translated into all four languages, including the whiptail buttons; a string without a translation falls back to English.
+
+Before every step that writes anything the menu shows a **unified diff** (`diff -u`) of what is about to change — the `99-hardening.conf` drop-in, `sshd_config` when the `Include` line has to be added, and the `ssh.socket` override — and only writes after you confirm; when nothing changes it says so, and `--dry-run` prints the same diff without writing.
+
+The optional **anti-lockout guard** is a `systemd-run` timer (600 s, `SSHIELD_GUARD_SECONDS` to change it) scheduled before a step that could cut your access. When it fires it runs `--restore-guard <snapshot>`, which puts that snapshot back, reopens port 22 in the firewall and reloads sshd; `--cancel-guard` drops the timer once you have confirmed a session on the new port.
 
 ## Live monitor
 
