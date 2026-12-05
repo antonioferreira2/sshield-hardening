@@ -93,7 +93,7 @@ fw_has() { # porta
   if firewalld_on; then
     firewall-cmd --quiet --query-port="$p/tcp" 2>/dev/null && return 0
     firewall-cmd --quiet --permanent --query-port="$p/tcp" 2>/dev/null && return 0
-    firewall-cmd --permanent --list-rich-rules 2>/dev/null | grep -qE "port port=$p .*limit value=6/m" && return 0
+    fw_limited "$p" && return 0
     [ "$p" = "22" ] && firewall-cmd --quiet --query-service=ssh 2>/dev/null && return 0
     return 1
   fi
@@ -101,7 +101,10 @@ fw_has() { # porta
 }
 fw_limited() { # porta — regra com limite (rich rule no firewalld, limit no UFW)
   if firewalld_on; then
-    firewall-cmd --permanent --list-rich-rules 2>/dev/null | grep -qE "port port=$1 .*limit value=6/m"
+    # O firewalld mostra os atributos entre aspas em --list-rich-rules; a query
+    # evita depender dessa formatação.
+    firewall-cmd --quiet --permanent --query-rich-rule="rule family=ipv4 port port=$1 protocol=tcp limit value=6/m accept" 2>/dev/null && return 0
+    firewall-cmd --permanent --list-rich-rules 2>/dev/null | grep -qE "port port=\"?$1\"?[[:space:]].*limit value=\"?6/m\"?"
   else
     grep -qE "(^|[^0-9])$1/tcp[[:space:]].*LIMIT" <<< "$(ufw status 2>/dev/null)"
   fi
