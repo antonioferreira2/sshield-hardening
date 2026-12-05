@@ -37,6 +37,7 @@ O repositório é **privado**, por isso não há `curl | sudo bash` anónimo: o 
 ```bash
 git clone git@github.com:antonioferreira2/sshield-hardening.git
 cd sshield-hardening
+git checkout v1.2.3           # a versão que o instalador fixa
 sudo bash install.sh          # /usr/local/bin/sshield, para todos os utilizadores
 sshield --help
 ```
@@ -63,6 +64,8 @@ ssh utilizador@servidor 'sudo bash /tmp/install.sh'
 ```
 
 Se preferires não clonar, o `install.sh` também descarrega o `sshield.sh` sozinho quando `GH_TOKEN` (um token com **Contents: read**) está definido, ou quando o `gh` está autenticado e corres com `--user`; caso contrário explica estes caminhos e termina com um erro claro.
+
+De qualquer forma o instalador instala a tag que fixa (`v1.2.3`), e não o que estiver no `main`: verifica primeiro o SHA-256 do `sshield.sh` e recusa copiar o que não corresponder, por isso um clone noutro commit, um download corrompido ou um ficheiro adulterado são reportados em vez de instalados.
 
 Para desinstalar: `sudo rm -f /usr/local/bin/sshield` (ou `rm -f ~/.local/bin/sshield` numa instalação `--user`). Não há dependências a instalar: usa `whiptail` (ou `dialog`) se existirem e, caso contrário, um menu de texto simples.
 

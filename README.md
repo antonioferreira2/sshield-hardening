@@ -25,6 +25,7 @@ The repository is **private**, so there is no unauthenticated `curl | sudo bash`
 ```bash
 git clone git@github.com:antonioferreira2/sshield-hardening.git
 cd sshield-hardening
+git checkout v1.2.3           # the release the installer pins
 sudo bash install.sh          # /usr/local/bin/sshield, for every user
 sshield --help
 ```
@@ -51,6 +52,8 @@ ssh you@server 'sudo bash /tmp/install.sh'
 ```
 
 If you would rather not clone, `install.sh` also downloads `sshield.sh` itself when `GH_TOKEN` (a token with **Contents: read**) is set, or when `gh` is authenticated and you run it with `--user`; it explains these paths and fails cleanly if it cannot reach the repository.
+
+Either way the installer installs the tag it pins (`v1.2.3`), not whatever `main` holds: it checks the SHA-256 of `sshield.sh` first and refuses to copy anything that does not match, so a clone on another commit, a corrupted download or a tampered file is reported instead of installed.
 
 To uninstall: `sudo rm -f /usr/local/bin/sshield` (or `rm -f ~/.local/bin/sshield` for a `--user` install). No dependencies to install: it uses `whiptail` (or `dialog`) when available and falls back to a plain text menu.
 
