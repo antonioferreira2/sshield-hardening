@@ -197,6 +197,59 @@ rm -f /tmp/sshield-mon.$$
 [ "$(hash_cfg)" = "$CFG_HASH_PRE" ] && [ "$(dropins)" = "$DROPINS_PRE" ] \
   && ok "--monitor não alterou a configuração" || bad "--monitor alterou ficheiros"
 
+# ------------------------------- 2c. menu: limpeza antes da caixa -------------
+h1 "2c. Menu: limpeza de ecrã antes da caixa (whiptail falso)"
+# O whiptail desenha num ecrã alternativo: se o fundo não for limpo antes de a
+# caixa abrir, ao fechar reaparece o prompt com os comandos anteriores e parece
+# que o programa saiu a meio. Aqui corre o ui_menu real, com um whiptail falso
+# que regista o momento em que abre e devolve a opção 2 — sem terminal nem root.
+WT_TMP="$(mktemp -d)"
+mkdir -p "$WT_TMP/bin"
+cat > "$WT_TMP/bin/whiptail" <<'WT'
+#!/bin/sh
+# O marcador vai por stdout: dentro do ui_menu, o stdout do whiptail é o stderr
+# do script (o idioma 3>&1 1>&2 2>&3). A resposta vai por stderr, que é o canal
+# que o ui_menu apanha na substituição $(...).
+printf 'CAIXA-ABRIU\n'
+printf '%s' "${WT_ANSWER:-2}" >&2
+WT
+chmod +x "$WT_TMP/bin/whiptail"
+{
+  sed -n '/^ui_dims()/,/^}/p; /^ui_clean()/,/^}/p; /^ui_menu()/,/^}/p' "$SSHIELD"
+  printf 't() { printf "%%s" "$1"; }\n'
+  printf 'UI_H=""; UI_0=""\n'
+} > "$WT_TMP/lib.sh"
+PATH="$WT_TMP/bin:$PATH" WT_ANSWER=2 bash -c '
+  . "$1"
+  UI=whiptail
+  printf "ANS=%s" "$(ui_menu "Titulo" "Texto" "a|A|desc a" "b|B|desc b")"
+' _ "$WT_TMP/lib.sh" > "$WT_TMP/out" 2> "$WT_TMP/err"
+# O clear não leva newline, por isso compara-se o offset de bytes no mesmo
+# stream: a sequência tem de estar antes do marcador de abertura da caixa.
+WT_CLEAR_OFF="$(grep -abo $'\033\[H\033\[2J' "$WT_TMP/err" | head -1 | cut -d: -f1)"
+WT_OPEN_OFF="$(grep -abo 'CAIXA-ABRIU' "$WT_TMP/err" | head -1 | cut -d: -f1)"
+if [ -n "$WT_CLEAR_OFF" ] && [ -n "$WT_OPEN_OFF" ] && [ "$WT_CLEAR_OFF" -lt "$WT_OPEN_OFF" ]; then
+  ok "ecrã limpo antes de a caixa abrir (byte $WT_CLEAR_OFF < $WT_OPEN_OFF)"
+else
+  bad "a limpeza não saiu antes da caixa (clear=${WT_CLEAR_OFF:-ausente} caixa=${WT_OPEN_OFF:-ausente})"
+fi
+[ "$(cat "$WT_TMP/out")" = "ANS=b" ] && ok "resposta do menu chega certa (opção 2 → b)" \
+  || bad "resposta do menu errada: $(cat "$WT_TMP/out")"
+# No modo texto nada é limpo: o histórico do terminal tem de continuar visível.
+printf '1\n' | bash -c '
+  . "$1"
+  UI=text
+  printf "ANS=%s" "$(ui_menu "Titulo" "Texto" "a|A|desc a" "b|B|desc b")"
+' _ "$WT_TMP/lib.sh" > "$WT_TMP/out2" 2> "$WT_TMP/err2"
+[ "$(cat "$WT_TMP/out2")" = "ANS=a" ] && ok "modo texto devolve a opção 1 (a)" \
+  || bad "modo texto devolveu: $(cat "$WT_TMP/out2")"
+if grep -q $'\033' "$WT_TMP/err2"; then
+  bad "modo texto emitiu escapes (devia deixar o ecrã como está)"
+else
+  ok "modo texto não limpa o ecrã (sem escapes)"
+fi
+rm -rf "$WT_TMP"
+
 # ------------------------------------------------ 3. backup (menu 3) ----------
 h1 "3. Backup (menu $M_BACKUP)"
 drive "$M_BACKUP" "s" >/dev/null
@@ -364,7 +417,7 @@ rm -rf "$UNDO_TMP"
   printf 'transcript completo: %s\n' "$LOG"
   printf '\nNão coberto por este teste:\n'
   printf '  - extras (menu 10): fail2ban e actualizações automáticas instalam pacotes\n'
-  printf '  - interface whiptail/dialog (aqui correu sempre em modo texto)\n'
+  printf '  - interface whiptail/dialog real (o ui_menu é testado com um whiptail falso)\n'
   printf '  - Ubuntu/Debian diferentes desta distro, e servidores com nftables próprio\n'
   printf '  - a fraqueza conhecida do passo "fechar 22": remove regras UFW com "|| true"\n'
   $WITH_CLOSE22   || printf '  - fechar a porta 22 (menu %s): corre com --with-close22\n' "$M_CLOSE22"
