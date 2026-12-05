@@ -4,7 +4,8 @@
 #
 #  O que faz, por esta ordem:
 #    1. pré-voo: root, distro suportada, sshd válido  (não altera nada)
-#    2. caminhos só de leitura: --version, --help, --status, --dry-run
+#    2. caminhos só de leitura: --version, --help, --status, --dry-run,
+#       --monitor (um frame, sem alterar nada)
 #    3. menu 3  Backup             → confirma snapshot + drop-in criado
 #    4. menu 4  Porta 2222         → confirma sshd -t, escuta em 2222, UFW
 #    5. menu 7  Validar            → confirma reload e regra de firewall
@@ -158,6 +159,16 @@ grep -qiE 'simula|dry' /tmp/sshield-dry.$$ && ok "--dry-run correu e anunciou si
 rm -f /tmp/sshield-dry.$$
 [ "$(hash_cfg)" = "$CFG_HASH_PRE" ] && [ "$(dropins)" = "$DROPINS_PRE" ] \
   && ok "--dry-run não alterou a configuração" || bad "--dry-run alterou ficheiros"
+
+h1 "2b. Monitor (--monitor) é só de leitura"
+"$SSHIELD" --monitor >/tmp/sshield-mon.$$ 2>&1
+[ -s /tmp/sshield-mon.$$ ] && ok "--monitor devolveu um frame" || bad "--monitor não escreveu nada"
+grep -q 'SSHield monitor' /tmp/sshield-mon.$$ && ok "cabeçalho do monitor presente" || warn "sem cabeçalho do monitor neste terminal"
+grep -q $'\e\[' /tmp/sshield-mon.$$ && warn "saída com escapes ANSI (terminal não interativo devia ser texto simples)" \
+  || ok "sem escapes ANSI fora de um tty"
+rm -f /tmp/sshield-mon.$$
+[ "$(hash_cfg)" = "$CFG_HASH_PRE" ] && [ "$(dropins)" = "$DROPINS_PRE" ] \
+  && ok "--monitor não alterou a configuração" || bad "--monitor alterou ficheiros"
 
 # ------------------------------------------------ 3. backup (menu 3) ----------
 h1 "3. Backup (menu 3)"

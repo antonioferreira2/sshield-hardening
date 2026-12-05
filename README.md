@@ -3,7 +3,7 @@
 **Endurece o SSH de um servidor Ubuntu/Debian em minutos — sem te trancares fora.**
 *Harden SSH on an Ubuntu/Debian server in minutes — without locking yourself out.*
 
-Autor / Author: **António Lourenço Ferreira** · Licença / License: MIT · Versão / Version: 1.0.0
+Autor / Author: **António Lourenço Ferreira** · Licença / License: MIT · Versão / Version: 1.1.0
 
 ---
 
@@ -30,8 +30,8 @@ Também tem um modo **verificar estado** (só leitura, ✅/❌/⚠️) que podes
 ### Instalação
 
 ```bash
-git clone https://github.com/SEU-UTILIZADOR/sshield.git
-cd sshield
+git clone https://github.com/antonioferreira2/sshield-hardening.git
+cd sshield-hardening
 sudo ./sshield.sh
 ```
 
@@ -47,6 +47,19 @@ sudo ./sshield.sh --lang en    # arrancar em inglês
 sudo ./sshield.sh --version
 sudo ./sshield.sh --help
 ```
+
+### Monitor ao vivo
+
+Um dashboard estilo `htop`, dentro do mesmo ficheiro, que **só lê** — não altera nada e não precisa de root nem de dependências:
+
+```bash
+./sshield.sh --monitor              # atualiza a cada 2 segundos
+./sshield.sh --monitor --interval 1 # a cada segundo
+```
+
+Mostra CPU total (com histórico em sparkline e por núcleo), memória e swap, disco (`/`) com leitura/escrita por segundo, rede por interface com taxas, os processos que mais consomem CPU (USER, CPU%, MEM%, comando) e a linha **ATIVO**, que segue a árvore de processos do `sshield.sh` (inclui o comando filho que está a correr, ex.: `apt-get`/`dnf`).
+
+Teclas: `q` sair, `+`/`-` aumentar/diminuir o intervalo, `r` limpar o histórico. Num servidor, sugere-se abri-lo noutro terminal ou num split do `tmux` (`Ctrl-b %` ou `Ctrl-b "`), mas o script não cria sessões `tmux` — se não houver terminal interativo imprime **um** frame e sai. O `--dry-run` não o afeta: o monitor já é só de leitura.
 
 ### Antes de começares (importante)
 
@@ -101,8 +114,8 @@ A read-only **status** mode (✅/❌/⚠️) can be run from cron or CI with `--
 ### Install
 
 ```bash
-git clone https://github.com/YOUR-USER/sshield.git
-cd sshield
+git clone https://github.com/antonioferreira2/sshield-hardening.git
+cd sshield-hardening
 sudo ./sshield.sh
 ```
 
@@ -118,6 +131,19 @@ sudo ./sshield.sh --lang en    # start in English
 sudo ./sshield.sh --version
 sudo ./sshield.sh --help
 ```
+
+### Live monitor
+
+An `htop`-style dashboard built into the same file that is **read-only** — it changes nothing and needs neither root nor extra dependencies:
+
+```bash
+./sshield.sh --monitor              # refresh every 2 seconds
+./sshield.sh --monitor --interval 1 # every second
+```
+
+It shows total CPU (sparkline history and per core), memory and swap, disk (`/`) with read/write per second, per-interface network rates, the top CPU processes (USER, CPU%, MEM%, command) and an **ACTIVE** line that follows the `sshield.sh` process tree (including the child command currently running, e.g. `apt-get`/`dnf`).
+
+Keys: `q` quit, `+`/`-` change the interval, `r` clear the history. On a server, run it in another terminal or a `tmux` split (`Ctrl-b %` or `Ctrl-b "`), but the script never creates a `tmux` session — without an interactive terminal it prints **one** frame and exits. `--dry-run` does not affect it: the monitor is read-only anyway.
 
 ### Before you start
 

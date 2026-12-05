@@ -18,7 +18,7 @@
 # =============================================================================
 set -uo pipefail
 
-VERSION="1.0.0"
+VERSION="1.1.0"
 AUTHOR="António Lourenço Ferreira"
 PROG="SSHield"
 
@@ -33,6 +33,7 @@ SSH_PORT="2222"
 
 DRY_RUN=false
 STATUS_ONLY=false
+MONITOR_ONLY=false
 UI_LANG="pt"
 UI="text"
 VERBOSE="${VERBOSE:-0}"
@@ -1227,10 +1228,501 @@ status_mode() { # devolve 0 se não houver falhas
 }
 
 # -----------------------------------------------------------------------------
+# Monitor — dashboard de só leitura (CPU, memória, disco, rede, processos)
+#   sshield.sh --monitor      (não precisa de root, não altera nada)
+# -----------------------------------------------------------------------------
+_msg mon_hist "histórico" "history"
+_msg mon_cores "núcleos" "cores"
+_msg mon_procs "PROCESSOS · por CPU" "PROCESSES · by CPU"
+_msg mon_idle "sem operações do SSHield a correr" "no SSHield work running"
+_msg mon_hint "q sair    + / - intervalo (%ss)    r limpar histórico" \
+  "q quit    + / - refresh (%ss)    r reset history"
+_msg mon_act_label "ATIVO" "ACTIVE"
+_msg mon_missing "O monitor precisa de /proc. Corre num Linux com um terminal." \
+  "The monitor needs /proc. Run it on Linux, in a terminal."
+_msg menu_monitor "Monitor: ./sshield.sh --monitor (noutro terminal)" \
+  "Monitor: ./sshield.sh --monitor (other terminal)"
+
+MON_INTERVAL="${MON_INTERVAL:-2}"
+MON_PROC_ROOT="${MON_PROC_ROOT:-/proc}"
+MON_HIST_MAX=40
+MON_UTF=0
+MON_PAGE_KB=4
+MON_NCORES=1
+MON_MTOTAL=0; MON_MAVAIL=0; MON_STOTAL=0; MON_SFREE=0
+MON_DTOTAL=0; MON_DUSED=0
+MON_UP=0; MON_L1=0.00; MON_L2=0.00; MON_L3=0.00
+MON_PT=0; MON_PI=0; MON_CPU=0; MON_DTOT=0
+MON_RX=0; MON_TX=0; MON_PRX=0; MON_PTX=0; MON_NIF="-"
+MON_RX_RATE=0; MON_TX_RATE=0
+MON_DR=0; MON_DW=0; MON_PDR=0; MON_PDW=0
+MON_DR_RATE=0; MON_DW_RATE=0
+MON_LAST_MS=0; MON_ELAPSED=0; MON_FIRST=1
+MON_COUNT=0; MON_FRAME=""; MON_BAR=""; MON_SPARK=""; MON_RULE=""; MON_CUT=""
+MON_BAR=""; MON_SPARK=""
+MON_TOP=()
+MON_ROWS=()
+declare -a MON_HIST=() MON_CORE_PCT=() MON_CORE_T=() MON_CORE_I=()
+declare -A MON_UPREV=() MON_UNAME=() MON_COMM=() MON_PCPU=() MON_CHILD=()
+declare -a MON_SSHIELD=()
+
+MON_C0=$'\033[0m'
+MON_CB=$'\033[1m'
+MON_CDIM=$'\033[38;5;244m'
+MON_CCY=$'\033[38;5;81m'
+MON_CG=$'\033[38;5;114m'
+MON_CY=$'\033[38;5;221m'
+MON_CR=$'\033[38;5;203m'
+MON_CE=$'\033[38;5;238m'
+
+mon_utf8() {
+  [ "${MON_ASCII:-0}" = "1" ] && return 1
+  case "${LC_ALL:-}${LC_CTYPE:-}${LANG:-}" in
+    *UTF-8*|*utf-8*|*UTF8*|*utf8*) return 0;;
+  esac
+  return 1
+}
+
+mon_now_ms() {
+  if [ -n "${EPOCHREALTIME:-}" ]; then
+    local t="${EPOCHREALTIME/,/.}" f
+    f="${t#*.}"; f="${f}000"
+    MON_NOW_MS=$(( ${t%.*} * 1000 + 10#${f:0:3} ))
+  else
+    MON_NOW_MS=$(( $(date +%s) * 1000 ))
+  fi
+}
+
+mon_init() {
+  mon_utf8 && MON_UTF=1
+  local ps nc
+  ps="$(getconf PAGESIZE 2>/dev/null || printf 4096)"
+  case "$ps" in ''|*[!0-9]*) ps=4096;; esac
+  MON_PAGE_KB=$(( (ps + 1023) / 1024 ))
+  nc="$(getconf _NPROCESSORS_ONLN 2>/dev/null || printf 1)"
+  case "$nc" in ''|*[!0-9]*) nc=1;; esac
+  MON_NCORES=$nc
+  case "$MON_INTERVAL" in ''|*[!0-9]*) MON_INTERVAL=2;; esac
+  [ "$MON_INTERVAL" -ge 1 ] || MON_INTERVAL=1
+  [ "$MON_INTERVAL" -le 30 ] || MON_INTERVAL=30
+  local u _x uid _r
+  if [ -r /etc/passwd ]; then
+    while IFS=: read -r u _x uid _r; do
+      [ -n "$u" ] && MON_UNAME["$uid"]="$u"
+    done < /etc/passwd
+  fi
+}
+
+mon_color() { # pct -> cor
+  if [ "$1" -ge 85 ]; then printf '%s' "$MON_CR"
+  elif [ "$1" -ge 60 ]; then printf '%s' "$MON_CY"
+  else printf '%s' "$MON_CG"; fi
+}
+
+mon_bar() { # pct width -> MON_BAR
+  local p="$1" w="$2" f i full empty col
+  [ "$p" -lt 0 ] && p=0
+  [ "$p" -gt 100 ] && p=100
+  f=$(( p * w / 100 ))
+  full="█"; empty="░"
+  if [ "$MON_UTF" != "1" ]; then full="#"; empty="-"; fi
+  col="$(mon_color "$p")"
+  MON_BAR="$col"
+  for ((i = 0; i < f; i++)); do MON_BAR+="$full"; done
+  MON_BAR+="$MON_CE"
+  for ((i = f; i < w; i++)); do MON_BAR+="$empty"; done
+  MON_BAR+="$MON_C0"
+}
+
+mon_spark() { # width -> MON_SPARK (histórico de CPU)
+  local w="$1" n i idx out=""
+  local -a g=(▁ ▂ ▃ ▄ ▅ ▆ ▇ █)
+  [ "$MON_UTF" = "1" ] || g=(. : - = + '*' '#' '%')
+  n=${#MON_HIST[@]}
+  [ "$n" -gt "$w" ] && n="$w"
+  MON_SPARK="$MON_CCY"
+  local start=$(( ${#MON_HIST[@]} - n ))
+  [ "$start" -lt 0 ] && start=0
+  for ((i = start; i < start + n; i++)); do
+    idx=$(( MON_HIST[i] * 7 / 100 ))
+    [ "$idx" -gt 7 ] && idx=7
+    out+="${g[$idx]}"
+  done
+  [ -n "$out" ] || out="-"
+  MON_SPARK="${MON_SPARK}${out}${MON_C0}"
+}
+
+mon_rule() { # titulo largura -> MON_RULE
+  local t="$1" w="$2" i ch fill=""
+  local n=$(( w - 5 - ${#t} ))
+  [ "$n" -lt 4 ] && n=4
+  ch="─"; [ "$MON_UTF" = "1" ] || ch="-"
+  for ((i = 0; i < n; i++)); do fill+="$ch"; done
+  MON_RULE="  ${MON_CCY}${t}${MON_C0} ${MON_CE}${fill}${MON_C0}"
+}
+
+mon_cut() { # texto limite -> MON_CUT
+  local s="$1" n="$2"
+  if [ "${#s}" -gt "$n" ] && [ "$n" -ge 2 ]; then
+    s="${s:0:n-1}"
+    if [ "$MON_UTF" = "1" ]; then s="${s}…"; else s="${s}~"; fi
+  fi
+  MON_CUT="$s"
+}
+
+mon_h() { # kB -> 1.2G
+  local kb="$1"
+  [ "$kb" -lt 0 ] && kb=0
+  if [ "$kb" -ge 1048576 ]; then
+    printf '%d.%dG' $(( kb / 1048576 )) $(( (kb % 1048576) * 10 / 1048576 ))
+  elif [ "$kb" -ge 1024 ]; then
+    printf '%d.%dM' $(( kb / 1024 )) $(( (kb % 1024) * 10 / 1024 ))
+  else
+    printf '%dK' "$kb"
+  fi
+}
+
+mon_rate() { # kB/s -> texto legível
+  local k="$1"
+  [ "$k" -lt 0 ] && k=0
+  if [ "$k" -ge 1048576 ]; then
+    printf '%d.%dG/s' $(( k / 1048576 )) $(( (k % 1048576) * 10 / 1048576 ))
+  elif [ "$k" -ge 1024 ]; then
+    printf '%d.%dM/s' $(( k / 1024 )) $(( (k % 1024) * 10 / 1024 ))
+  else
+    printf '%dK/s' "$k"
+  fi
+}
+
+mon_uptime_h() {
+  local s="$1"
+  if [ "$s" -ge 86400 ]; then printf '%dd %02dh' $(( s / 86400 )) $(( (s % 86400) / 3600 ))
+  elif [ "$s" -ge 3600 ]; then printf '%dh %02dm' $(( s / 3600 )) $(( (s % 3600) / 60 ))
+  else printf '%dm' $(( s / 60 )); fi
+}
+
+mon_cpu() {
+  local f="$MON_PROC_ROOT/stat" line v tot=0 idle dt di pct
+  [ -r "$f" ] || return 0
+  read -r line < "$f"
+  set -- $line
+  shift
+  for v in "$@"; do case "$v" in ''|*[!0-9]*) continue;; esac; tot=$(( tot + v )); done
+  idle=$(( ${4:-0} + ${5:-0} ))
+  dt=$(( tot - MON_PT ))
+  di=$(( idle - MON_PI ))
+  if [ "$MON_PT" -eq 0 ] || [ "$dt" -le 0 ]; then MON_CPU=0; MON_DTOT=0
+  else MON_CPU=$(( (dt - di) * 100 / dt )); MON_DTOT=$dt; fi
+  [ "$MON_CPU" -lt 0 ] && MON_CPU=0
+  [ "$MON_CPU" -gt 100 ] && MON_CPU=100
+  MON_PT=$tot; MON_PI=$idle
+  MON_HIST+=("$MON_CPU")
+  local n=${#MON_HIST[@]}
+  [ "$n" -gt "$MON_HIST_MAX" ] && MON_HIST=("${MON_HIST[@]:$(( n - MON_HIST_MAX ))}")
+
+  # por núcleo
+  MON_CORE_PCT=()
+  local content
+  content="$(< "$f")"
+  local idx=0
+  while IFS= read -r line; do
+    case "$line" in cpu[0-9]*) ;; *) continue;; esac
+    set -- $line; shift
+    tot=0
+    for v in "$@"; do case "$v" in ''|*[!0-9]*) continue;; esac; tot=$(( tot + v )); done
+    idle=$(( ${4:-0} + ${5:-0} ))
+    dt=$(( tot - ${MON_CORE_T[$idx]:-0} ))
+    di=$(( idle - ${MON_CORE_I[$idx]:-0} ))
+    if [ "${MON_CORE_T[$idx]:-0}" -eq 0 ] || [ "$dt" -le 0 ]; then pct=0
+    else pct=$(( (dt - di) * 100 / dt )); fi
+    [ "$pct" -lt 0 ] && pct=0
+    [ "$pct" -gt 100 ] && pct=100
+    MON_CORE_PCT+=("$pct")
+    MON_CORE_T[$idx]=$tot; MON_CORE_I[$idx]=$idle
+    idx=$(( idx + 1 ))
+  done <<< "$content"
+}
+
+mon_mem() {
+  local f="$MON_PROC_ROOT/meminfo" k v
+  [ -r "$f" ] || return 0
+  while read -r k v _; do
+    case "$k" in
+      MemTotal:) MON_MTOTAL=$v;;
+      MemAvailable:) MON_MAVAIL=$v;;
+      SwapTotal:) MON_STOTAL=$v;;
+      SwapFree:) MON_SFREE=$v;;
+    esac
+  done < "$f"
+}
+
+mon_disk() {
+  local fs total used avail cap mnt
+  if df -P / >/dev/null 2>&1; then
+    while read -r fs total used avail cap mnt; do
+      [ "$fs" = "Filesystem" ] && continue
+      MON_DTOTAL=$total; MON_DUSED=$used
+    done <<< "$(df -P / 2>/dev/null)"
+  fi
+  local f="$MON_PROC_ROOT/diskstats" name sr sw dr=0 dw=0
+  if [ -r "$f" ]; then
+    while read -r _a _b name _c _d sr _e _f _g sw _rest; do
+      case "$name" in sd*|vd*|nvme*|hd*|xvd*) ;; *) continue;; esac
+      case "$sr" in ''|*[!0-9]*) continue;; esac
+      case "$sw" in ''|*[!0-9]*) continue;; esac
+      dr=$(( dr + sr )); dw=$(( dw + sw ))
+    done < "$f"
+  fi
+  MON_DR=$(( dr / 2 )); MON_DW=$(( dw / 2 ))   # setores de 512 B -> kB
+}
+
+mon_net() {
+  local f="$MON_PROC_ROOT/net/dev" line name rest r t
+  local best="" bestrx=0 rx=0 tx=0
+  [ -r "$f" ] || return 0
+  while IFS= read -r line; do
+    case "$line" in *:*) ;; *) continue;; esac
+    name="${line%%:*}"
+    name="${name// /}"
+    [ "$name" = "lo" ] && continue
+    [ -z "$name" ] && continue
+    rest="${line#*:}"
+    set -- $rest
+    r="${1:-0}"; t="${9:-0}"
+    case "$r" in ''|*[!0-9]*) continue;; esac
+    rx=$(( rx + r )); tx=$(( tx + t ))
+    if [ "$r" -gt "$bestrx" ]; then bestrx=$r; best=$name; fi
+  done < "$f"
+  MON_RX=$rx; MON_TX=$tx
+  [ -n "$best" ] && MON_NIF="$best"
+}
+
+mon_procs() {
+  local d pid statline comm rest st ppid ut stt rss j delta cpu mem user
+  local dtot=$MON_DTOT nc=$MON_NCORES total=0
+  MON_ROWS=(); MON_SSHIELD=(); MON_COMM=(); MON_PCPU=(); MON_CHILD=()
+  local -A newp=()
+  for d in "$MON_PROC_ROOT"/[0-9]*; do
+    [ -d "$d" ] || continue
+    [ -r "$d/stat" ] || continue
+    pid="${d##*/}"
+    [ "$pid" = "$$" ] && continue
+    statline="$(< "$d/stat")"
+    comm="${statline#*(}"
+    comm="${comm%%)*}"
+    rest="${statline##*) }"
+    set -- $rest
+    st="${1:-}"; ppid="${2:-0}"
+    ut="${12:-0}"; stt="${13:-0}"; rss="${22:-0}"
+    [ "$st" = "Z" ] && continue
+    total=$(( total + 1 ))
+    MON_CHILD[$ppid]="${MON_CHILD[$ppid]:-}$pid "
+    j=$(( ut + stt ))
+    delta=$(( j - ${MON_UPREV[$pid]:-0} ))
+    [ "$delta" -lt 0 ] && delta=0
+    newp[$pid]=$j
+    if [ "$dtot" -gt 0 ]; then cpu=$(( delta * 100 * nc / dtot )); else cpu=0; fi
+    [ "$cpu" -gt 999 ] && cpu=999
+    if [ "$MON_MTOTAL" -gt 0 ]; then mem=$(( rss * MON_PAGE_KB * 100 / MON_MTOTAL )); else mem=0; fi
+    [ "$mem" -gt 100 ] && mem=100
+    user="?"
+    if [ -r "$d/status" ]; then
+      local k v
+      while read -r k v _r; do
+        if [ "$k" = "Uid:" ]; then user="${MON_UNAME[$v]:-$v}"; break; fi
+      done < "$d/status"
+    fi
+    MON_COMM[$pid]="$comm"
+    MON_PCPU[$pid]=$cpu
+    case "$comm" in *sshield*) [ "$pid" != "$$" ] && MON_SSHIELD+=("$pid");; esac
+    MON_ROWS+=("$cpu|$pid|$user|$mem|$comm")
+  done
+  MON_UPREV=()
+  for pid in "${!newp[@]}"; do MON_UPREV[$pid]="${newp[$pid]}"; done
+  MON_COUNT=$total
+}
+
+mon_activity() { # -> MON_ACT
+  local pid c out=""
+  if [ "${#MON_SSHIELD[@]}" -gt 0 ]; then
+    for pid in ${MON_SSHIELD[@]+"${MON_SSHIELD[@]}"}; do
+      out+="pid $pid ${MON_COMM[$pid]:-?}"
+      for c in ${MON_CHILD[$pid]:-}; do
+        out+=" → ${MON_COMM[$c]:-?}($c) ${MON_PCPU[$c]:-0}%"
+      done
+      out+="   "
+    done
+  fi
+  [ -n "$out" ] || out="${MON_CDIM}$(t mon_idle)${MON_C0}"
+  MON_ACT="$out"
+}
+
+mon_sysinfo() {
+  local up _a l1 l2 l3 _b
+  if [ -r "$MON_PROC_ROOT/uptime" ]; then
+    read -r up _a < "$MON_PROC_ROOT/uptime"
+    MON_UP="${up%%.*}"
+  fi
+  if [ -r "$MON_PROC_ROOT/loadavg" ]; then
+    read -r l1 l2 l3 _b < "$MON_PROC_ROOT/loadavg"
+    MON_L1="${l1:-0}"; MON_L2="${l2:-0}"; MON_L3="${l3:-0}"
+  fi
+}
+
+mon_sample() {
+  local prev=$MON_LAST_MS rx tx dr dw
+  mon_now_ms
+  MON_ELAPSED=$(( MON_NOW_MS - prev ))
+  [ "$MON_ELAPSED" -gt 0 ] || MON_ELAPSED=1000
+  MON_LAST_MS=$MON_NOW_MS
+
+  mon_sysinfo
+  mon_cpu
+  mon_mem
+  mon_disk
+  mon_net
+  mon_procs
+  mon_activity
+
+  if [ "$MON_FIRST" = "1" ]; then
+    MON_RX_RATE=0; MON_TX_RATE=0; MON_DR_RATE=0; MON_DW_RATE=0
+    MON_FIRST=0
+  else
+    rx=$(( (MON_RX - MON_PRX) * 1000 / MON_ELAPSED )); [ "$rx" -lt 0 ] && rx=0
+    tx=$(( (MON_TX - MON_PTX) * 1000 / MON_ELAPSED )); [ "$tx" -lt 0 ] && tx=0
+    dr=$(( (MON_DR - MON_PDR) * 1000 / MON_ELAPSED )); [ "$dr" -lt 0 ] && dr=0
+    dw=$(( (MON_DW - MON_PDW) * 1000 / MON_ELAPSED )); [ "$dw" -lt 0 ] && dw=0
+    MON_RX_RATE=$rx; MON_TX_RATE=$tx; MON_DR_RATE=$dr; MON_DW_RATE=$dw
+  fi
+  MON_PRX=$MON_RX; MON_PTX=$MON_TX; MON_PDR=$MON_DR; MON_PDW=$MON_DW
+}
+
+mon_frame() { # largura altura -> MON_FRAME
+  local w="$1" h="$2"
+  local -a L=()
+  local barw=$(( w / 3 ))
+  [ "$barw" -lt 12 ] && barw=12
+  [ "$barw" -gt 34 ] && barw=34
+  local host="${HOSTNAME:-$(uname -n 2>/dev/null)}"
+  local now mempct=0 swappct=0 diskpct=0 line i
+  now="$(date '+%H:%M:%S')"
+  [ "$MON_MTOTAL" -gt 0 ] && mempct=$(( (MON_MTOTAL - MON_MAVAIL) * 100 / MON_MTOTAL ))
+  [ "$MON_STOTAL" -gt 0 ] && swappct=$(( (MON_STOTAL - MON_SFREE) * 100 / MON_STOTAL ))
+  [ "$MON_DTOTAL" -gt 0 ] && diskpct=$(( MON_DUSED * 100 / MON_DTOTAL ))
+
+  L+=("  ${MON_CB}SSHield monitor${MON_C0}  ${MON_CDIM}${host}${MON_C0} · ${now} · up $(mon_uptime_h "${MON_UP:-0}") · load ${MON_L1} ${MON_L2} ${MON_L3}")
+  mon_rule "" "$w"; L+=("$MON_RULE")
+
+  mon_bar "$MON_CPU" "$barw"
+  L+=("  ${MON_CCY}CPU${MON_C0}  ${MON_BAR} ${MON_CB}$(printf '%3s' "$MON_CPU")%${MON_C0}   ${MON_NCORES} ${MON_CDIM}threads${MON_C0}")
+
+  if [ "$w" -ge 72 ]; then
+    mon_spark "$(( w - 22 ))"
+    L+=("       ${MON_CDIM}$(t mon_hist)${MON_C0} ${MON_SPARK}")
+    line="       ${MON_CDIM}$(t mon_cores)${MON_C0} "
+    local n=0
+    for i in ${MON_CORE_PCT[@]+"${MON_CORE_PCT[@]}"}; do
+      line+="$((n + 1)):$(mon_color "$i")${i}%${MON_C0}  "
+      n=$(( n + 1 ))
+      [ "$n" -ge 8 ] && break
+    done
+    L+=("$line")
+  fi
+
+  mon_bar "$mempct" "$barw"
+  L+=("  ${MON_CCY}MEM${MON_C0}  ${MON_BAR} ${MON_CB}$(printf '%3s' "$mempct")%${MON_C0}   $(mon_h "$(( MON_MTOTAL - MON_MAVAIL ))") / $(mon_h "$MON_MTOTAL")   ${MON_CDIM}swap${MON_C0} $(mon_h "$(( MON_STOTAL - MON_SFREE ))")/$(mon_h "$MON_STOTAL") ${MON_CDIM}(${swappct}%)${MON_C0}")
+
+  mon_bar "$diskpct" "$barw"
+  L+=("  ${MON_CCY}DSK${MON_C0}  ${MON_BAR} ${MON_CB}$(printf '%3s' "$diskpct")%${MON_C0}   $(mon_h "$MON_DUSED") / $(mon_h "$MON_DTOTAL") ${MON_CDIM}/${MON_C0}   ${MON_CDIM}r${MON_C0} $(mon_rate "$MON_DR_RATE")  ${MON_CDIM}w${MON_C0} $(mon_rate "$MON_DW_RATE")")
+
+  L+=("  ${MON_CCY}NET${MON_C0}  ${MON_CG}↓${MON_C0} $(mon_rate "$MON_RX_RATE")   ${MON_CR}↑${MON_C0} $(mon_rate "$MON_TX_RATE")   ${MON_CDIM}${MON_NIF}${MON_C0}")
+
+  mon_rule "" "$w"; L+=("$MON_RULE")
+  L+=("  ${MON_CB}$(t mon_procs)${MON_C0} ${MON_CDIM}· ${MON_COUNT} total${MON_C0}")
+  L+=("  ${MON_CDIM}$(printf '%6s %-10s %5s %5s  %s' PID USER CPU% MEM% COMMAND)${MON_C0}")
+
+  local maxrows=$(( h - 17 ))
+  [ "$maxrows" -lt 3 ] && maxrows=3
+  [ "$maxrows" -gt 10 ] && maxrows=10
+  if [ "${#MON_ROWS[@]}" -gt 0 ]; then
+    while IFS='|' read -r cpu pid user mem comm; do
+      [ -n "${pid:-}" ] || continue
+      mon_cut "$comm" "$(( w - 34 ))"
+      local cu="$MON_C0"
+      [ "$cpu" -ge 50 ] && cu="$MON_CY"
+      [ "$cpu" -ge 85 ] && cu="$MON_CR"
+      case "$comm" in *sshield*) cu="$MON_CCY";; esac
+      L+=("  ${MON_CDIM}$(printf '%6s' "$pid")${MON_C0} $(printf '%-10s' "${user:0:10}") ${cu}$(printf '%5s' "$cpu")${MON_C0} $(printf '%5s' "$mem")  ${cu}${MON_CUT}${MON_C0}")
+    done < <(printf '%s\n' ${MON_ROWS[@]+"${MON_ROWS[@]}"} | sort -t'|' -k1,1nr | head -n "$maxrows")
+  else
+    L+=("  ${MON_CDIM}—${MON_C0}")
+  fi
+
+  mon_rule "" "$w"; L+=("$MON_RULE")
+  mon_cut "$MON_ACT" "$(( w - 12 ))"
+  L+=("  ${MON_CCY}$(t mon_act_label)${MON_C0}  ${MON_CUT}")
+
+  mon_rule "" "$w"; L+=("$MON_RULE")
+  L+=("  ${MON_CDIM}$(t mon_hint "$MON_INTERVAL")${MON_C0}")
+
+  MON_FRAME=""
+  local count=0
+  for line in "${L[@]}"; do
+    [ "$count" -ge "$h" ] && break
+    MON_FRAME+="${line}"$'\033[K\n'
+    count=$(( count + 1 ))
+  done
+}
+
+mon_once() {
+  mon_init
+  mon_sample
+  mon_frame 100 40
+  printf '%s' "$MON_FRAME" | sed "s/$(printf '\033')\[[0-9;?]*[a-zA-Z]//g"
+}
+
+mon_enter() { printf '\033[?1049h\033[?25l\033[2J'; }
+mon_leave() { printf '\033[?25h\033[?1049l'; }
+
+mon_run() {
+  if [ ! -d "$MON_PROC_ROOT" ]; then
+    printf '%s\n' "$(t mon_missing)" >&2
+    return 1
+  fi
+  if [ ! -t 0 ] || [ ! -t 1 ]; then mon_once; return 0; fi
+  mon_init
+  mon_enter
+  trap 'mon_leave; exit 0' INT TERM
+  local w h key
+  while true; do
+    w="$(tput cols 2>/dev/null || printf '%s' "${COLUMNS:-80}")"
+    h="$(tput lines 2>/dev/null || printf '%s' "${LINES:-24}")"
+    case "$w" in ''|*[!0-9]*) w=80;; esac
+    case "$h" in ''|*[!0-9]*) h=24;; esac
+    [ "$w" -lt 40 ] && w=40
+    [ "$h" -lt 12 ] && h=12
+    mon_sample
+    mon_frame "$w" "$h"
+    printf '\033[H%s\033[J' "$MON_FRAME"
+    if read -rsn1 -t "$MON_INTERVAL" key; then
+      case "$key" in
+        q|Q) break;;
+        +|=) [ "$MON_INTERVAL" -lt 30 ] && MON_INTERVAL=$(( MON_INTERVAL + 1 ));;
+        -|_) [ "$MON_INTERVAL" -gt 1 ] && MON_INTERVAL=$(( MON_INTERVAL - 1 ));;
+        r|R) MON_HIST=(); MON_FIRST=1;;
+        *) ;;
+      esac
+    fi
+  done
+  mon_leave
+  return 0
+}
+
+# -----------------------------------------------------------------------------
 # Menu principal
 # -----------------------------------------------------------------------------
 main_menu() {
-  ui_menu "$(t menu_title)" "$(t menu_text "$ADMIN_USER" "$DROPIN")" \
+  ui_menu "$(t menu_title)" "$(t menu_text "$ADMIN_USER" "$DROPIN")"$'\n\n'"$(t menu_monitor)" \
     "status|$(t m_status)|$(t m_status_d)" \
     "all|$(t m_all)|$(t m_all_d)" \
     "backup|$(t m_backup)|$(t m_backup_d)" \
@@ -1278,6 +1770,8 @@ $PROG $VERSION — $AUTHOR
 
   sudo ./sshield.sh              Menu interativo (PT; muda para EN com L)
   sudo ./sshield.sh --status     Relatório só de leitura, para cron/CI
+  ./sshield.sh --monitor         Dashboard ao vivo (CPU, memória, disco, rede)
+  ./sshield.sh --monitor --interval 1
        ./sshield.sh --dry-run    Simulação: não altera o sistema
        ./sshield.sh --lang en    Arranca em inglês
        ./sshield.sh --version    Versão
@@ -1335,6 +1829,8 @@ parse_args() {
     case "$1" in
       --dry-run) DRY_RUN=true;;
       --status) STATUS_ONLY=true;;
+      --monitor) MONITOR_ONLY=true;;
+      --interval) shift; MON_INTERVAL="${1:-2}";;
       --lang) shift; UI_LANG="${1:-pt}";;
       --lang=*) UI_LANG="${1#*=}";;
       --pt|--portugues) UI_LANG="pt";;
@@ -1351,6 +1847,10 @@ parse_args() {
 
 main() {
   parse_args "$@"
+  if $MONITOR_ONLY; then
+    mon_run
+    exit $?
+  fi
   $DRY_RUN && setup_simulation
   log_init
   detect_distro
