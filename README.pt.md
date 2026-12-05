@@ -164,6 +164,22 @@ Antes de cada operação o script grava `pkgs.before` (versões de todos os paco
 
 Menu → **Desfazer (repor backup)**. Guarda primeiro o estado atual em `pre-undo-<data>`, repõe o `sshd_config` e os ficheiros de `sshd_config.d/` do último backup, remove o drop-in e o override do `ssh.socket`, valida e reinicia (se a validação falhar, volta ao estado `pre-undo`). O UFW/firewalld e o fail2ban não são desinstalados, e as atualizações de pacotes revertem-se no menu **Atualizações**.
 
+## Capturas de ecrã
+
+Frames tirados do vídeo de apresentação abaixo (versão inglesa, 1920×1080):
+
+**Menu principal** — um único ponto de entrada para verificar, aplicar e desfazer.
+
+![Menu principal](screenshots/01-menu.png)
+
+**Uma execução pelo menu** — primeiro o backup, depois a mudança de porta, incluindo o override do `ssh.socket`.
+
+![Execução pelo menu](screenshots/02-run-menu.png)
+
+**Verificação** — sintaxe, limite de tentativas na firewall, `sshd -T` efetivo, quem está à escuta; a porta 22 só fecha depois de uma segunda sessão na 2222.
+
+![Verificação](screenshots/03-verification.png)
+
 ## Vídeos
 
 Apresentação de 2 minutos, com narração e legendas já gravadas na imagem (não precisas de ficheiro à parte para as ler):

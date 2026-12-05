@@ -152,6 +152,22 @@ Before each operation the script writes `pkgs.before` (every installed version) 
 
 Menu → **Undo (restore backup)**. It first saves the current state as `pre-undo-<date>`, restores `sshd_config` and the `sshd_config.d/` files from the last backup, removes the drop-in and the `ssh.socket` override, validates and restarts (if validation fails it goes back to the `pre-undo` state). UFW/firewalld and fail2ban are not uninstalled, and package updates are reverted from the **Updates** menu instead.
 
+## Screenshots
+
+Frames taken from the walkthrough video below (English version, 1920×1080):
+
+**Main menu** — one entry point for checking, applying and undoing.
+
+![Main menu](screenshots/01-menu.png)
+
+**A run driven from the menu** — backup first, then the port change, including the `ssh.socket` override.
+
+![Menu-driven run](screenshots/02-run-menu.png)
+
+**Verification** — syntax, firewall rate limit, effective `sshd -T`, who is listening; port 22 closes only after a second session on 2222.
+
+![Verification](screenshots/03-verification.png)
+
 ## Videos
 
 Two-minute walkthrough with narration and subtitles burned into the picture (no sidecar file needed to read them):
