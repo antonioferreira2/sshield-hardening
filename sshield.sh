@@ -4,7 +4,7 @@
 #  Ubuntu/Debian and RHEL/CentOS/AlmaLinux/Rocky
 #
 #  Author : António Lourenço Ferreira
-#  Version: 1.2.2
+#  Version: 1.2.3
 #  License: MIT
 #
 #  Quick start:
@@ -20,7 +20,7 @@
 # =============================================================================
 set -uo pipefail
 
-VERSION="1.2.2"
+VERSION="1.2.3"
 AUTHOR="António Lourenço Ferreira"
 PROG="SSHield"
 
@@ -867,6 +867,17 @@ pause() {
   read -r _ || true
 }
 
+# O whiptail e o dialog desenham num ecrã alternativo. Ao fechar, o terminal
+# volta a mostrar o que estava por baixo — o prompt e os comandos anteriores —
+# e durante um instante parece que o programa saiu a meio. Limpar o fundo antes
+# de abrir cada caixa faz com que ao fechar apareça um ecrã limpo. Escreve em
+# stderr porque a resposta dos menus é apanhada por $(...).
+ui_clean() {
+  case "${UI:-text}" in
+    whiptail|dialog) printf '\033[H\033[2J' >&2 ;;
+  esac
+}
+
 # Executa um comando de sistema, exceto em simulação.
 sys() {
   if $DRY_RUN; then
@@ -931,6 +942,7 @@ ui_menu() { # title text "key|Label|Description"...
     labels+=("${rest%%|*}")
     descs+=("${rest#*|}")
   done
+  ui_clean
   if [ "$UI" = "whiptail" ] || [ "$UI" = "dialog" ]; then
     read -r mh mw <<< "$(ui_dims 24 100)"
     # Lista de uma só coluna, numerada. Em duas colunas o whiptail alinha a
@@ -980,6 +992,7 @@ ui_menu() { # title text "key|Label|Description"...
 
 ui_msgbox() { # title text
   local title="$1" text="$2" mh mw
+  ui_clean
   read -r mh mw <<< "$(ui_dims 22 80)"
   if [ "$UI" = "whiptail" ]; then
     whiptail --title "$title" --ok-button "$(t b_ok)" --msgbox "$text" "$mh" "$mw"
@@ -997,6 +1010,7 @@ ui_textbox() { # title text
   local title="$1" text="$2" f mh mw
   f="$(mktemp 2>/dev/null || echo "/tmp/sshield.$$.txt")"
   printf '%s\n' "$text" > "$f"
+  ui_clean
   read -r mh mw <<< "$(ui_dims 30 100)"
   if [ "$UI" = "whiptail" ]; then
     whiptail --title "$title" --ok-button "$(t b_ok)" --scrolltext --textbox "$f" "$mh" "$mw"
@@ -1013,6 +1027,7 @@ ui_textbox() { # title text
 
 ui_yesno() { # title text [no]
   local title="$1" text="$2" def="${3:-yes}" ans mh mw
+  ui_clean
   read -r mh mw <<< "$(ui_dims 20 80)"
   if [ "$UI" = "whiptail" ]; then
     whiptail --title "$title" --yes-button "$(t b_yes)" --no-button "$(t b_no)" \
@@ -1031,6 +1046,7 @@ ui_yesno() { # title text [no]
 
 ui_input() { # title prompt default
   local title="$1" prompt="$2" def="${3:-}" ans mh mw
+  ui_clean
   read -r mh mw <<< "$(ui_dims 12 80)"
   if [ "$UI" = "whiptail" ]; then
     whiptail --title "$title" --inputbox "$prompt" "$mh" "$mw" "$def" 3>&1 1>&2 2>&3

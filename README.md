@@ -4,7 +4,7 @@
 
 *Leia isto em [português](README.pt.md).*
 
-Author: **António Lourenço Ferreira** · License: MIT · Version: 1.2.2
+Author: **António Lourenço Ferreira** · License: MIT · Version: 1.2.3
 
 ---
 

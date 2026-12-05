@@ -2,7 +2,7 @@
 
 **Endurece o SSH de um servidor Ubuntu/Debian em minutos — sem te trancares fora.**
 
-Autor: **António Lourenço Ferreira** · Licença: MIT · Versão: 1.2.2
+Autor: **António Lourenço Ferreira** · Licença: MIT · Versão: 1.2.3
 
 *Read this in [English](README.md).*
 
