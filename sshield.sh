@@ -152,7 +152,7 @@ _msg m_verify_d "sshd -T e portas em escuta" "sshd -T and listening ports" \
 _msg m_close22 "Fechar a porta 22" "Close port 22" \
   "Fermer le port 22" "Cerrar el puerto 22"
 _msg m_close22_d "Só depois de entrares pela 2222 numa 2.ª sessão" "Only after logging in on 2222 from a second session" \
-  "Seulement après une connexion sur 2222 en 2e session" "Solo tras entrar por el 2222 en una 2.ª sesión"
+  "Seulement après un essai en 2e session sur 2222" "Solo tras probar el 2222 en una 2.ª sesión"
 _msg m_extras "Extras recomendados" "Recommended extras" \
   "Extras recommandés" "Extras recomendados"
 _msg m_extras_d "Firewall, fail2ban, atualizações, afinação" "Firewall, fail2ban, updates, tuning" \
@@ -349,17 +349,17 @@ _msg e_text "Todos opcionais. Cada um explica o que faz antes de aplicar." \
   "All optional. Each one explains what it does before applying." \
   "Tous facultatifs. Chacun explique ce qu'il fait avant d'appliquer." "Todos opcionales. Cada uno explica qué hace antes de aplicar."
 _msg e_ufw "Firewall: negar tudo o que entra" "Firewall: deny all incoming" \
-  "Pare-feu : refuser tout l'entrant" "Cortafuegos: denegar toda entrada"
+  "Pare-feu : bloquer l'entrant" "Cortafuegos: bloquear la entrada"
 _msg e_ufw_d "UFW ou firewalld, conforme a distro: só a porta SSH fica aberta" "UFW or firewalld, according to the distro: only the SSH port stays open" \
   "UFW ou firewalld selon la distribution : seul le port SSH reste ouvert" "UFW o firewalld según la distro: solo queda abierto el puerto SSH"
 _msg e_selinux "SELinux: etiquetar a porta SSH" "SELinux: label the SSH port" \
   "SELinux : étiqueter le port SSH" "SELinux: etiquetar el puerto SSH"
 _msg e_selinux_d "Só aparece na família RHEL; com Enforcing é obrigatório para mudar de porta" "RHEL family only; with Enforcing it is required to change the port" \
-  "Famille RHEL uniquement ; en Enforcing, c'est obligatoire pour changer le port" "Solo familia RHEL; en Enforcing es obligatorio para cambiar el puerto"
+  "RHEL uniquement ; obligatoire en Enforcing pour changer de port" "Solo RHEL; en Enforcing es obligatorio para cambiar el puerto"
 _msg e_pkg "Atualizações do sistema (update / upgrade / ambas)" "System updates (update / upgrade / both)" \
-  "Mises à jour système (update / upgrade / les deux)" "Actualizaciones del sistema (update / upgrade / ambas)"
+  "Mises à jour système" "Actualizaciones del sistema"
 _msg e_pkg_d "Com registo de versões e reversão por operação" "Records versions and undoes each operation" \
-  "Enregistre les versions et annule chaque opération" "Registra versiones y deshace cada operación"
+  "Enregistre les versions, annulable" "Registra versiones, reversible"
 _msg e_fail2ban "Instalar fail2ban (jail sshd)" "Install fail2ban (sshd jail)" \
   "Installer fail2ban (jail sshd)" "Instalar fail2ban (jail sshd)"
 _msg e_fail2ban_d "Bane IPs com tentativas falhadas repetidas" "Bans IPs with repeated failed attempts" \
@@ -371,7 +371,7 @@ _msg e_updates_d "unattended-upgrades (Debian) ou dnf-automatic/yum-cron (RHEL)"
 _msg e_tuning "Afinação do sshd" "sshd tuning" \
   "Réglages sshd" "Ajustes de sshd"
 _msg e_tuning_d "MaxAuthTries 3, LoginGraceTime 30, X11 off..." "MaxAuthTries 3, LoginGraceTime 30, X11 off..." \
-  "MaxAuthTries 3, LoginGraceTime 30, X11 off..." "MaxAuthTries 3, LoginGraceTime 30, X11 off..."
+  "MaxAuthTries 3, LoginGraceTime 30, sans X11" "MaxAuthTries 3, LoginGraceTime 30, sin X11"
 _msg e_allow "AllowUsers (lista de quem pode entrar)" "AllowUsers (who may log in)" \
   "AllowUsers (qui peut se connecter)" "AllowUsers (quién puede entrar)"
 _msg e_allow_d "Fecha o SSH a todos os outros utilizadores" "Closes SSH to every other user" \
@@ -458,7 +458,7 @@ _msg pk_fail "A operação terminou com erro (código %s).\n\nLog: %s\n\nO que j
   "The operation failed (exit code %s).\n\nLog: %s\n\nAnything already installed can be reverted under 'Undo an operation'." \
   "L'opération a échoué (code de sortie %s).\n\nJournal : %s\n\nCe qui a déjà été installé peut être annulé dans 'Annuler une opération'." "La operación falló (código de salida %s).\n\nRegistro: %s\n\nLo ya instalado se puede deshacer en 'Deshacer una operación'."
 _msg pk_update "update — atualizar só o índice" "update — refresh the index only" \
-  "update — rafraîchir l'index seulement" "update — refrescar solo el índice"
+  "update — rafraîchir l'index" "update — refrescar el índice"
 _msg pk_update_d "Não instala nada; não há nada para reverter" "Installs nothing; nothing to undo" \
   "N'installe rien ; rien à annuler" "No instala nada; nada que deshacer"
 _msg pk_upgrade "upgrade — instalar atualizações" "upgrade — install updates" \
@@ -478,7 +478,7 @@ _msg pk_undo "Reverter uma operação" "Undo an operation" \
 _msg pk_undo_d "Escolhe qual das operações registadas desfazer" "Choose which recorded operation to undo" \
   "Choisir quelle opération enregistrée annuler" "Elegir qué operación registrada deshacer"
 _msg pk_undo_none "Ainda não há operações de pacotes registadas." "No package operations recorded yet." \
-  "Aucune opération de paquets enregistrée pour l'instant." "Aún no hay operaciones de paquetes registradas."
+  "Aucune opération de paquets enregistrée." "Aún no hay operaciones registradas."
 _msg pk_undo_text "Escolhe a operação a reverter. 'update' não alterou pacotes; 'upgrade' reverte às versões anteriores." \
   "Choose the operation to revert. 'update' changed no packages; 'upgrade' goes back to the previous versions." \
   "Choisissez l'opération à annuler. 'update' n'a changé aucun paquet ; 'upgrade' revient aux versions précédentes." "Elige la operación a deshacer. 'update' no cambió paquetes; 'upgrade' vuelve a las versiones anteriores."
@@ -495,7 +495,7 @@ _msg pk_uptodate "Não há atualizações disponíveis." "No updates available."
   "Aucune mise à jour disponible." "No hay actualizaciones disponibles."
 _msg pk_avail "Há atualizações disponíveis. Usa 'upgrade' ou 'ambas' para as instalar." \
   "Updates are available. Use 'upgrade' or 'both' to install them." \
-  "Des mises à jour sont disponibles. Utilisez 'upgrade' ou 'les deux' pour les installer." "Hay actualizaciones disponibles. Usa 'upgrade' o 'ambas' para instalarlas."
+  "Des mises à jour sont disponibles. Installez-les avec 'upgrade' ou 'les deux'." "Hay actualizaciones disponibles. Instálalas con 'upgrade' o 'ambas'."
 _msg pk_check_sim "Simulação: não consulto o índice real. A opção 'upgrade' mostraria aqui se há pacotes a atualizar." \
   "Simulation: I do not query the real index. The 'upgrade' option would show here whether packages need updating." \
   "Simulation : je n'interroge pas le vrai index. L'option 'upgrade' indiquerait ici si des paquets doivent être mis à jour." "Simulación: no consulto el índice real. La opción 'upgrade' mostraría aquí si hay paquetes por actualizar."
