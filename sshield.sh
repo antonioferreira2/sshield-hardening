@@ -1964,8 +1964,8 @@ esc_cron() {
   # ficheiros de cron/timers graváveis por qualquer utilizador
   while IFS= read -r f; do
     [ -n "$f" ] && hits+=("$f")
-  done < <(find -maxdepth 3 /etc/cron.d /etc/cron.hourly /etc/cron.daily /etc/cron.weekly \
-             /etc/cron.monthly /etc/systemd/system /etc/crontab -type f -perm -0002 2>/dev/null)
+  done < <(find /etc/cron.d /etc/cron.hourly /etc/cron.daily /etc/cron.weekly \
+             /etc/cron.monthly /etc/systemd/system /etc/crontab -maxdepth 3 -type f -perm -0002 2>/dev/null)
   # scripts chamados pelos crontabs: caminho gravável ou fora de /usr,/etc
   for f in /etc/crontab /etc/cron.d/*; do
     [ -f "$f" ] || continue
