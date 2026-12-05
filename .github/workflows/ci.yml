@@ -25,7 +25,7 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           # conta o histórico todo: um segredo apagado num commit seguinte
           # continua a estar no repositório
@@ -43,7 +43,7 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: bash -n (sintaxe)
         run: bash -n sshield.sh install.sh sshield_selftest.sh .githooks/pre-commit
@@ -84,14 +84,14 @@ jobs:
         # 22.04: ssh.service; 24.04: ssh.socket (socket activation)
         ubuntu: ["22.04", "24.04"]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Selftest em contentor descartável
         run: bash .github/scripts/run-selftest-in-container.sh "${{ matrix.ubuntu }}"
 
       - name: Guardar logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: selftest-ubuntu-${{ matrix.ubuntu }}
           path: ci-logs/${{ matrix.ubuntu }}/
@@ -102,7 +102,7 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       # dnf, firewalld e ferramentas SELinux a sério, sem --sim-distro
       - name: Selftest em contentor Rocky 9
@@ -110,7 +110,7 @@ jobs:
 
       - name: Guardar logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: selftest-rocky-9
           path: ci-logs/rocky9/
