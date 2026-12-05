@@ -184,6 +184,10 @@ rm -f /tmp/sshield-dry.$$
 [ "$(hash_cfg)" = "$CFG_HASH_PRE" ] && [ "$(dropins)" = "$DROPINS_PRE" ] \
   && ok "--dry-run não alterou a configuração" || bad "--dry-run alterou ficheiros"
 
+# Ramo RHEL simulado (só deteção; nada é executado).
+rhel_out="$("$SSHIELD" --dry-run --verbose --sim-distro almalinux 2>&1 <<< '0')"
+[[ "$rhel_out" == *'família=rhel pkgs=dnf firewall=firewalld'* ]] && ok "simulação almalinux: família rhel, dnf e firewalld" || bad "simulação almalinux não detetou família rhel/dnf/firewalld"
+
 h1 "2b. Monitor (--monitor) é só de leitura"
 "$SSHIELD" --monitor >/tmp/sshield-mon.$$ 2>&1
 [ -s /tmp/sshield-mon.$$ ] && ok "--monitor devolveu um frame" || bad "--monitor não escreveu nada"
@@ -322,6 +326,32 @@ fi
 note "os snapshots criados por este teste ficam em $BACKUP_DIR (podes apagá-los quando quiseres)"
 sshd_ok && ok "sshd -t válido no fim" || bad "sshd -t inválido no fim — usa o bloco de recuperação abaixo"
 listening "$PORT_PRE" && ok "estado final: SSH em $PORT_PRE" || bad "estado final: SSH não está em $PORT_PRE"
+
+# ------------------------------------ undo dnf (sem pacotes) -----------------
+h1 "Undo dnf: history undo com id"
+UNDO_TMP="$(mktemp -d)"
+{
+  printf 'DRY_RUN=false\nVERBOSE=0\nLOGFILE=/dev/null\n'
+  sed -n '/^pkg_meta()/,/^}/p; /^pkg_changed()/,/^}/p; /^pkg_undo_dir()/,/^}/p; /^sys()/,/^}/p; /^log()/,/^}/p' "$SSHIELD"
+  printf 'dnf() { echo "$*" >> "%s/calls"; }\n' "$UNDO_TMP"
+} > "$UNDO_TMP/lib.sh"
+mkdir -p "$UNDO_TMP/ok" "$UNDO_TMP/noid"
+printf 'action=upgrade\npkg=dnf\nrecord=42\n' > "$UNDO_TMP/ok/meta"
+printf 'action=upgrade\npkg=dnf\nrecord=\n' > "$UNDO_TMP/noid/meta"
+if (. "$UNDO_TMP/lib.sh"; pkg_undo_dir "$UNDO_TMP/ok") \
+  && grep -qx -- '-y history undo 42' "$UNDO_TMP/calls" 2>/dev/null; then
+  ok "dnf: chama 'dnf -y history undo 42'"
+else
+  bad "dnf: não emitiu 'dnf -y history undo 42'"
+fi
+rm -f "$UNDO_TMP/calls"
+if ! (. "$UNDO_TMP/lib.sh"; pkg_undo_dir "$UNDO_TMP/noid") 2>/dev/null \
+  && [ ! -e "$UNDO_TMP/calls" ]; then
+  ok "dnf: sem id falha sem tocar em pacotes"
+else
+  bad "dnf: sem id devia falhar sem chamar dnf"
+fi
+rm -rf "$UNDO_TMP"
 
 # ------------------------------------------------ resumo --------------------
 {

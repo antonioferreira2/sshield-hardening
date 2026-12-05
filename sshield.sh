@@ -37,6 +37,22 @@ MONITOR_ONLY=false
 UI_LANG="pt"
 UI="text"
 VERBOSE="${VERBOSE:-0}"
+
+# Paleta: cores ANSI standard (legíveis em fundo claro e escuro).
+# Sem cores se NO_COLOR estiver definido ou a saída não for um terminal.
+if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
+  MON_C0=$'\033[0m'
+  MON_CB=$'\033[1m'
+  MON_CDIM=$'\033[2m'
+  MON_CCY=$'\033[36m'
+  MON_CG=$'\033[32m'
+  MON_CY=$'\033[33m'
+  MON_CR=$'\033[31m'
+  MON_CE=$'\033[2m'
+else
+  MON_C0=""; MON_CB=""; MON_CDIM=""; MON_CCY=""; MON_CG=""; MON_CY=""; MON_CR=""; MON_CE=""
+fi
+UI_H="${MON_CB}${MON_CCY}"; UI_0="$MON_C0"
 SIM_ROOT=""
 SIM_DISTRO=""
 BK_DIR=""
@@ -371,6 +387,40 @@ _msg st_key "Chave SSH de %s presente" "SSH key for %s present"
 _msg st_key_bad "Sem chave SSH para %s — não desatives passwords" "No SSH key for %s — do not disable passwords"
 _msg st_reading "A ler a configuração (pode pedir sudo)..." "Reading the configuration (may require sudo)..."
 
+# Auditoria de escalada: rótulos e resultados (só leitura)
+_msg esc_noroot "Escalada: auditoria parcial (sem root só parte é legível)" \
+  "Escalation: partial audit (without root only part is readable)"
+_msg esc_sudo_ok "sudo: sem NOPASSWD nem comandos de risco" \
+  "sudo: no NOPASSWD or risky commands"
+_msg esc_sudo_nopasswd "sudo: %s entrada(s) NOPASSWD (%s)" \
+  "sudo: %s NOPASSWD entr(ies) (%s)"
+_msg esc_sudo_direct "sudo: %s NOPASSWD com shell/ALL (%s)" \
+  "sudo: %s NOPASSWD with shell/ALL (%s)"
+_msg esc_sudo_unread "sudo: sudoers não legível (precisa de root)" \
+  "sudo: sudoers not readable (needs root)"
+_msg esc_suid_ok "SUID/SGID: %s binários esperados" "SUID/SGID: %s expected binaries"
+_msg esc_suid_bad "SUID/SGID abusáveis: %s" "SUID/SGID abusable: %s"
+_msg esc_suid_odd "SUID/SGID sem pacote de origem: %s" "SUID/SGID not owned by a package: %s"
+_msg esc_cron_ok "cron/timers: nada gravável por outros" "cron/timers: nothing writable by others"
+_msg esc_cron_bad "cron/timers graváveis por outros: %s" "cron/timers writable by others: %s"
+_msg esc_caps_ok "Capabilities: nenhuma perigosa" "Capabilities: none dangerous"
+_msg esc_caps_bad "Capabilities perigosas: %s" "Dangerous capabilities: %s"
+_msg esc_caps_nogetc "Capabilities: getcap ausente (pacote libcap)" "Capabilities: getcap missing (libcap package)"
+_msg esc_proc_ok "Processos root: binários em caminhos de confiança" \
+  "Root processes: binaries in trusted paths"
+_msg esc_proc_bad "Processos root de caminhos graváveis: %s" \
+  "Root processes from writable paths: %s"
+_msg esc_cred_ok "Credenciais e chaves sem leitura por outros" \
+  "Credentials and keys not readable by others"
+_msg esc_cred_bad "Ficheiros sensíveis legíveis por outros: %s" \
+  "Sensitive files readable by others: %s"
+_msg esc_cred_bak "Backups de ficheiros sensíveis legíveis por outros: %s" \
+  "Backups of sensitive files readable by others: %s"
+_msg mon_esc_label "ESCALADA" "ESCALATION"
+_msg mon_esc_ok "sem vetores óbvios" "no obvious vectors"
+_msg mon_esc_crit "%s crítico(s)" "%s critical"
+_msg mon_esc_warn "%s aviso(s)" "%s warning(s)"
+
 _msg log_note "Log: %s" "Log: %s"
 _msg restarting "A reiniciar o SSH..." "Restarting SSH..."
 _msg ok_done "Concluído." "Done."
@@ -446,7 +496,7 @@ ui_menu() { # title text "key|Label|Description"...
     done
     return 0
   fi
-  printf '\n\033[1m== %s ==\033[0m\n%s\n\n' "$title" "$text" >&2
+  printf '\n%s== %s ==%s\n%s\n\n' "$UI_H" "$title" "$UI_0" "$text" >&2
   for i in "${!keys[@]}"; do
     printf '  %2d) %-36s %s\n' "$((i + 1))" "${labels[$i]}" "${descs[$i]}" >&2
   done
@@ -468,7 +518,7 @@ ui_msgbox() { # title text
   elif [ "$UI" = "dialog" ]; then
     dialog --title "$title" --msgbox "$text" 22 80
   else
-    printf '\n\033[1m-- %s --\033[0m\n%s\n' "$title" "$text"
+    printf '\n%s-- %s --%s\n%s\n' "$UI_H" "$title" "$UI_0" "$text"
     pause
   fi
 }
@@ -482,7 +532,7 @@ ui_textbox() { # title text
   elif [ "$UI" = "dialog" ]; then
     dialog --title "$title" --textbox "$f" 30 100
   else
-    printf '\n\033[1m===== %s =====\033[0m\n%s\n' "$title" "$text"
+    printf '\n%s===== %s =====%s\n%s\n' "$UI_H" "$title" "$UI_0" "$text"
     pause
   fi
   rm -f "$f"
@@ -498,9 +548,9 @@ ui_yesno() { # title text [no]
     return $?
   fi
   if [ "$def" = "no" ]; then
-    printf '\n\033[1m%s\033[0m\n%s [s/N] ' "$title" "$text"
+    printf '\n%s%s%s\n%s [s/N] ' "$UI_H" "$title" "$UI_0" "$text"
   else
-    printf '\n\033[1m%s\033[0m\n%s [S/n] ' "$title" "$text"
+    printf '\n%s%s%s\n%s [S/n] ' "$UI_H" "$title" "$UI_0" "$text"
   fi
   read -r ans || return 1
   ans="${ans:-$def}"
@@ -516,7 +566,7 @@ ui_input() { # title prompt default
     dialog --title "$title" --inputbox "$prompt" 12 80 "$def" 3>&1 1>&2 2>&3
     return $?
   fi
-  printf '\n\033[1m%s\033[0m\n%s [%s]: ' "$title" "$prompt" "$def" >&2
+  printf '\n%s%s%s\n%s [%s]: ' "$UI_H" "$title" "$UI_0" "$prompt" "$def" >&2
   read -r ans || return 1
   [ -n "$ans" ] || ans="$def"
   printf '%s' "$ans"
@@ -592,7 +642,7 @@ detect_tools() {
     case "$FAMILY" in
       rhel)
         PKG="${SIM_PKG:-dnf}"
-        [ "$FIREWALL" = none ] && FIREWALL="firewalld"
+        FIREWALL="firewalld"
         [ "$SELINUX" = Absent ] && SELINUX="${SIM_SELINUX:-Enforcing}";;
       *)
         PKG="${SIM_PKG:-apt}"
@@ -1145,7 +1195,7 @@ pkg_snapshot() { # ficheiro
       if have dpkg-query; then dpkg-query -W -f='${Package} ${Version}\n' 2>/dev/null | sort > "$1"
       else : > "$1"; fi;;
     rhel)
-      if have rpm; then rpm -qa --qf '%{NAME} %{VERSION}-%{RELEASE}\n' 2>/dev/null | sort > "$1"
+      if have rpm; then rpm -qa --qf '%{NAME} %{VERSION}-%{RELEASE}\n' 2>/dev/null | awk '$1 != "gpg-pubkey"' | sort > "$1"
       else : > "$1"; fi;;
     *) : > "$1";;
   esac
@@ -1198,7 +1248,7 @@ pkg_last_txn() {
 
 # Reverte uma operação registada (update = nada a fazer; upgrade/both = versões)
 pkg_undo_dir() { # dir
-  local dir="$1" action mgr record args="" name ver n=0
+  local dir="$1" action mgr record args="" name ver
   [ -f "$dir/meta" ] || return 1
   action="$(pkg_meta "$dir" action)"
   mgr="$(pkg_meta "$dir" pkg)"
@@ -1208,24 +1258,20 @@ pkg_undo_dir() { # dir
       log "undo de update: só o índice de pacotes tinha mudado"
       return 0;;
   esac
-  if { [ "$mgr" = dnf ] || [ "$mgr" = yum ]; } && [ -n "$record" ]; then
-    if sys "$mgr" -y history undo "$record"; then return 0; fi
-    log "history undo $record falhou; a reverter pacote a pacote"
+  if { [ "$mgr" = dnf ] || [ "$mgr" = yum ]; }; then
+    [ -n "$record" ] || { log "sem id de history para reverter"; return 1; }
+    sys "$mgr" -y history undo "$record"
+    return
   fi
   while read -r name ver; do
     [ -n "${name:-}" ] || continue
-    case "$mgr" in
-      apt) args+=" $(printf '%q' "$name=$ver")";;
-      dnf) sys dnf -y downgrade "$name-$ver" || log "aviso: downgrade de $name falhou";;
-      yum) sys yum -y downgrade "$name-$ver" || log "aviso: downgrade de $name falhou";;
-    esac
-    n=$((n + 1))
+    args+=" $(printf '%q' "$name=$ver")"
   done < <(pkg_changed "$dir")
   if [ "$mgr" = apt ] && [ -n "$args" ]; then
     # shellcheck disable=SC2086
     sys_sh "DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --allow-downgrades$args" || return 1
   fi
-  [ "$n" -gt 0 ] || log "nada a reverter (nenhum pacote mudou)"
+  [ -n "$args" ] || log "nada a reverter (nenhum pacote mudou)"
   return 0
 }
 
@@ -1778,6 +1824,259 @@ REPORT=""
 N_OK=0; N_BAD=0; N_WARN=0; N_TOTAL=0
 STATUS_NOROOT=0
 
+# -----------------------------------------------------------------------------
+# Auditoria de escalada de privilégios (só leitura, sem exploração)
+# Cobre os vetores de enumeração: sudo, SUID/SGID, cron/timers, capabilities,
+# processos root e credenciais legíveis por outros.
+# -----------------------------------------------------------------------------
+ESC_LEVELS=(); ESC_TEXT=(); ESC_NBAD=0; ESC_NWARN=0
+
+esc_reset() { ESC_LEVELS=(); ESC_TEXT=(); ESC_NBAD=0; ESC_NWARN=0; }
+
+esc_add() { # nível texto
+  ESC_LEVELS+=("$1"); ESC_TEXT+=("$2")
+  [ "$1" = bad ] && ESC_NBAD=$(( ESC_NBAD + 1 ))
+  [ "$1" = warn ] && ESC_NWARN=$(( ESC_NWARN + 1 ))
+  return 0
+}
+
+esc_list() { # máximo itens... -> nomes curtos, sem repetir
+  local max="$1" n=0 out="" it b extra=0 seen=" "
+  shift
+  for it in ${1+"$@"}; do
+    b="${it##*/}"
+    case "$seen" in *" $b "*) continue;; esac
+    seen+="$b "
+    if [ "$n" -ge "$max" ]; then extra=$(( extra + 1 )); continue; fi
+    [ -n "$out" ] && out+=", "
+    out+="$b"
+    n=$(( n + 1 ))
+  done
+  [ "$extra" -gt 0 ] && out+=" +${extra}"
+  printf '%s' "$out"
+}
+
+esc_writable() { # ficheiro -> 0 se outros podem escrever
+  local m
+  m="$(stat -c %a "$1" 2>/dev/null)" || return 1
+  case "$m" in ''|*[!0-7]*) return 1;; esac
+  [ $(( 8#$m & 0002 )) -ne 0 ]
+}
+
+esc_sudo() {
+  local f line user cmds n_nopass=0 direct=0 read_any=0
+  local -a np_users=()
+  for f in /etc/sudoers /etc/sudoers.d/*; do
+    [ -f "$f" ] || continue
+    [ -r "$f" ] || continue
+    read_any=1
+    while IFS= read -r line; do
+      case "$line" in ''|'#'*) continue;; esac
+      case "$line" in
+        *NOPASSWD*|*'!authenticate'*)
+          n_nopass=$(( n_nopass + 1 ))
+          user="${line%%[[:space:]]*}"
+          np_users+=("$user")
+          # só a parte dos comandos conta: o ALL=(ALL:ALL) é o runas
+          case "$line" in
+            *NOPASSWD:*)
+              cmds="${line#*NOPASSWD:}"
+              case "$cmds" in
+                *ALL*) direct=$(( direct + 1 ));;
+                */bash*|*/sh|*/sh[[:space:],]*|*/dash*|*/su|*/su[[:space:],]*|*/vi|*/vi[[:space:],]*|*/vim*|*/nano*|*/find*|*/awk*|*/gawk*|*/perl*|*/python*|*/ruby*|*/less*|*/more*|*/tee*|*/dd*|*/tar*|*/systemctl*|*/docker*|*/env*|*/gdb*|*/nmap*)
+                  direct=$(( direct + 1 ));;
+              esac;;
+          esac;;
+      esac
+    done < "$f"
+  done
+  local who
+  who="$(esc_list 3 ${np_users[@]+"${np_users[@]}"})"
+  if [ "$read_any" = 0 ]; then esc_add warn "$(t esc_sudo_unread)"
+  elif [ "$direct" -gt 0 ]; then esc_add bad "$(t esc_sudo_direct "$n_nopass" "$who")"
+  elif [ "$n_nopass" -gt 0 ]; then esc_add warn "$(t esc_sudo_nopasswd "$n_nopass" "$who")"
+  else esc_add ok "$(t esc_sudo_ok)"; fi
+}
+
+esc_pkg_owned() { # ficheiro -> 0 se algum gestor de pacotes o conhece
+  local p a
+  for p in "$1" "$(readlink -f "$1" 2>/dev/null)"; do
+    [ -n "$p" ] || continue
+    if have dpkg-query && dpkg-query -S "$p" >/dev/null 2>&1; then return 0; fi
+    if have rpm && rpm -qf "$p" >/dev/null 2>&1; then return 0; fi
+    # usrmerge: o dpkg guarda /bin e /sbin, o disco mostra /usr/bin e /usr/sbin
+    case "$p" in
+      /usr/bin/*) a="/bin/${p#/usr/bin/}";;
+      /usr/sbin/*) a="/sbin/${p#/usr/sbin/}";;
+      *) a="";;
+    esac
+    if [ -n "$a" ]; then
+      if have dpkg-query && dpkg-query -S "$a" >/dev/null 2>&1; then return 0; fi
+      if have rpm && rpm -qf "$a" >/dev/null 2>&1; then return 0; fi
+    fi
+  done
+  have dpkg-query || have rpm || return 0 # sem gestor conhecido: não acusar
+  return 1
+}
+
+esc_suid() {
+  local f b total=0
+  local -a bad=() odd=()
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    total=$(( total + 1 ))
+    b="${f##*/}"
+    # binários SUID/SGID que dão shell ou executam comandos: abusáveis direto
+    case "$b" in
+      bash|sh|dash|zsh|ksh|csh|tcsh|rbash|busybox|find|vim*|vi|nano|emacs*|python*|perl*|ruby*|php*|node|awk|gawk|mawk|less|more|tar|cp|mv|tee|dd|env|systemctl|docker|podman|gdb|nmap|socat|nc|ncat|netcat|strace|ltrace|ed|make|git|rsync)
+        bad+=("$f"); continue;;
+    esac
+    # fora dos caminhos da distro, gravável por outros ou sem pacote: assinalar
+    case "$f" in /usr/local/*) bad+=("$f"); continue;; esac
+    if esc_writable "$f"; then bad+=("$f")
+    elif ! esc_pkg_owned "$f"; then odd+=("$f"); fi
+  done < <(find /bin /sbin /usr/bin /usr/sbin /usr/local/bin /usr/local/sbin \
+             -xdev -type f \( -perm -4000 -o -perm -2000 \) 2>/dev/null)
+  if [ "${#bad[@]}" -gt 0 ]; then esc_add bad "$(t esc_suid_bad "$(esc_list 3 "${bad[@]}")")"
+  elif [ "${#odd[@]}" -gt 0 ]; then esc_add warn "$(t esc_suid_odd "$(esc_list 3 "${odd[@]}")")"
+  else esc_add ok "$(t esc_suid_ok "$total")"; fi
+}
+
+ESC_CRON_HITS=()
+
+esc_cron_path() { # caminho referenciado por um crontab
+  local p="$1" x
+  [ -n "$p" ] || return 0
+  case "$p" in /*) ;; *) return 0;; esac
+  [ -f "$p" ] || return 0
+  if esc_writable "$p"; then :; else
+    case "$p" in /tmp/*|/var/tmp/*|/dev/shm/*|/home/*) ;; *) return 0;; esac
+  fi
+  for x in ${ESC_CRON_HITS[@]+"${ESC_CRON_HITS[@]}"}; do [ "$x" = "$p" ] && return 0; done
+  ESC_CRON_HITS+=("$p")
+}
+
+esc_cron() {
+  local f line p hadf
+  local -a hits=()
+  ESC_CRON_HITS=()
+  # ficheiros de cron/timers graváveis por qualquer utilizador
+  while IFS= read -r f; do
+    [ -n "$f" ] && hits+=("$f")
+  done < <(find -maxdepth 3 /etc/cron.d /etc/cron.hourly /etc/cron.daily /etc/cron.weekly \
+             /etc/cron.monthly /etc/systemd/system /etc/crontab -type f -perm -0002 2>/dev/null)
+  # scripts chamados pelos crontabs: caminho gravável ou fora de /usr,/etc
+  for f in /etc/crontab /etc/cron.d/*; do
+    [ -f "$f" ] || continue
+    while IFS= read -r line; do
+      case "$line" in ''|'#'*|*=*) continue;; esac
+      hadf=0
+      case "$-" in *f*) hadf=1;; esac
+      set -f
+      # shellcheck disable=SC2086
+      set -- $line
+      [ "$hadf" = 1 ] || set +f
+      case "${1:-}" in
+        @*) [ "$#" -ge 3 ] && p="$3" || continue;;
+        *) [ "$#" -ge 7 ] && p="$7" || continue;;
+      esac
+      esc_cron_path "$p"
+    done < "$f"
+  done
+  for p in ${ESC_CRON_HITS[@]+"${ESC_CRON_HITS[@]}"}; do hits+=("$p"); done
+  if [ "${#hits[@]}" -gt 0 ]; then esc_add bad "$(t esc_cron_bad "$(esc_list 3 "${hits[@]}")")"
+  else esc_add ok "$(t esc_cron_ok)"; fi
+}
+
+esc_caps() {
+  local line
+  local -a hits=()
+  if ! have getcap; then esc_add warn "$(t esc_caps_nogetc)"; return 0; fi
+  while IFS= read -r line; do
+    case "$line" in
+      *cap_setuid*|*cap_setgid*|*cap_sys_admin*|*cap_dac_read_search*|*cap_sys_ptrace*|*cap_sys_module*|*cap_bpf*|*cap_setfcap*)
+        hits+=("${line%% *}");;
+    esac
+  done < <(getcap -r /usr/bin /usr/sbin /usr/local/bin /usr/local/sbin /bin /sbin /opt 2>/dev/null)
+  if [ "${#hits[@]}" -gt 0 ]; then esc_add bad "$(t esc_caps_bad "$(esc_list 3 "${hits[@]}")")"
+  else esc_add ok "$(t esc_caps_ok)"; fi
+}
+
+esc_procs() {
+  local d pid exe uid k v seen=" "
+  local -a hits=()
+  for d in /proc/[0-9]*; do
+    [ -r "$d/status" ] || continue
+    exe="$(readlink "$d/exe" 2>/dev/null)" || continue
+    case "$exe" in ''|*' (deleted)') continue;; esac
+    uid=""
+    while read -r k v _; do
+      [ "$k" = "Uid:" ] && { uid="$v"; break; }
+    done < "$d/status"
+    [ "$uid" = "0" ] || continue
+    case "$seen" in *" $exe "*) continue;; esac
+    case "$exe" in
+      /tmp/*|/var/tmp/*|/dev/shm/*|/home/*) ;;
+      *) esc_writable "$exe" || continue;;
+    esac
+    seen+="$exe "
+    hits+=("$exe")
+  done
+  if [ "${#hits[@]}" -gt 0 ]; then esc_add bad "$(t esc_proc_bad "$(esc_list 3 "${hits[@]}")")"
+  else esc_add ok "$(t esc_proc_ok)"; fi
+}
+
+esc_creds() {
+  local perm f
+  local -a bad=() bak=()
+  perm="$(stat -c %a /etc/shadow 2>/dev/null)"
+  case "$perm" in
+    ''|600|640|660|000) ;;
+    *) bad+=("/etc/shadow ($perm)");;
+  esac
+  while IFS= read -r f; do
+    [ -n "$f" ] && bad+=("$f")
+  done < <(find /etc/ssh -maxdepth 1 -type f -name 'ssh_host_*_key' -perm -0004 2>/dev/null)
+  while IFS= read -r f; do
+    [ -n "$f" ] && bad+=("$f")
+  done < <(find /etc /root /home -maxdepth 4 -type f \
+             \( -name 'id_rsa' -o -name 'id_ed25519' -o -name 'id_ecdsa' \
+                -o -name 'id_dsa' -o -name '*credential*' -o -name '*secret*' \) \
+             -perm -0004 ! -path '/etc/ssl/*' 2>/dev/null)
+  # chaves em .pem/.key só contam se forem privadas (as CAs públicas são legíveis)
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    grep -q 'PRIVATE KEY' "$f" 2>/dev/null && bad+=("$f")
+  done < <(find /etc /root /home -maxdepth 4 -type f \
+             \( -name '*.pem' -o -name '*.key' \) -perm -0004 \
+             ! -path '/etc/ssl/*' 2>/dev/null)
+  # backups só contam se o nome indicar conteúdo sensível
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    case "${f##*/}" in
+      *passw*|*shadow*|*key*|*secret*|*cred*|*token*|*sudoers*) bak+=("$f");;
+    esac
+  done < <(find /etc /root /home -maxdepth 4 -type f \
+             \( -name '*.bak' -o -name '*.old' -o -name '*.orig' -o -name '*~' \) \
+             -perm -0004 ! -path '/etc/ssl/*' 2>/dev/null)
+  if [ "${#bad[@]}" -gt 0 ]; then esc_add bad "$(t esc_cred_bad "$(esc_list 3 "${bad[@]}")")"
+  else esc_add ok "$(t esc_cred_ok)"; fi
+  if [ "${#bak[@]}" -gt 0 ]; then esc_add warn "$(t esc_cred_bak "$(esc_list 3 "${bak[@]}")")"; fi
+  return 0
+}
+
+esc_audit() {
+  esc_reset
+  [ "$(id -u)" -eq 0 ] || esc_add warn "$(t esc_noroot)"
+  esc_sudo
+  esc_suid
+  esc_cron
+  esc_caps
+  esc_procs
+  esc_creds
+  return 0
+}
+
 st_ok()   { REPORT+="${MARK_OK} $1"$'\n'; N_OK=$((N_OK + 1)); }
 st_bad()  { REPORT+="${MARK_NO} $1"$'\n'; N_BAD=$((N_BAD + 1)); }
 st_warn() { REPORT+="${MARK_WARN} $1"$'\n'; N_WARN=$((N_WARN + 1)); }
@@ -1875,6 +2174,18 @@ status_build() {
 
   if user_has_key "$ADMIN_USER"; then st_ok "$(t st_key "$ADMIN_USER")"; else st_warn "$(t st_key_bad "$ADMIN_USER")"; fi
 
+  # Vetores de escalada (só leitura): sudo, SUID/SGID, cron, capabilities,
+  # processos root e credenciais.
+  esc_audit
+  local i
+  for i in "${!ESC_LEVELS[@]}"; do
+    case "${ESC_LEVELS[$i]}" in
+      ok) st_ok "${ESC_TEXT[$i]}";;
+      warn) st_warn "${ESC_TEXT[$i]}";;
+      *) st_bad "${ESC_TEXT[$i]}";;
+    esac
+  done
+
   N_TOTAL=$((N_OK + N_BAD + N_WARN))
 }
 
@@ -1891,7 +2202,7 @@ status_mode() { # devolve 0 se não houver falhas
     out+="$(if [ "$N_BAD" -eq 0 ]; then t st_all_ok; else t st_fix; fi)"$'\n'
   fi
   if [ "$UI" = "text" ]; then
-    printf '\n\033[1m== %s ==\033[0m\n%s' "$(t st_title)" "$out"
+    printf '\n%s== %s ==%s\n%s' "$UI_H" "$(t st_title)" "$UI_0" "$out"
     printf '%s\n' "$(t log_note "$LOGFILE")"
   else
     ui_textbox "$(t st_title)" "$out"
@@ -1938,15 +2249,6 @@ declare -a MON_HIST=() MON_CORE_PCT=() MON_CORE_T=() MON_CORE_I=()
 declare -A MON_UPREV=() MON_UNAME=() MON_COMM=() MON_PCPU=() MON_CHILD=()
 declare -a MON_SSHIELD=()
 
-MON_C0=$'\033[0m'
-MON_CB=$'\033[1m'
-MON_CDIM=$'\033[38;5;244m'
-MON_CCY=$'\033[38;5;81m'
-MON_CG=$'\033[38;5;114m'
-MON_CY=$'\033[38;5;221m'
-MON_CR=$'\033[38;5;203m'
-MON_CE=$'\033[38;5;238m'
-
 mon_utf8() {
   [ "${MON_ASCII:-0}" = "1" ] && return 1
   case "${LC_ALL:-}${LC_CTYPE:-}${LANG:-}" in
@@ -1983,6 +2285,10 @@ mon_init() {
       [ -n "$u" ] && MON_UNAME["$uid"]="$u"
     done < /etc/passwd
   fi
+  MON_ESC_TICK=0
+  MON_ESC_ITER=""
+  MON_ESC_NBAD=0
+  MON_ESC_NWARN=0
 }
 
 mon_color() { # pct -> cor
@@ -2229,6 +2535,22 @@ mon_activity() { # -> MON_ACT
   MON_ACT="$out"
 }
 
+mon_escalation() { # -> MON_ESC_ITER, MON_ESC_NBAD, MON_ESC_NWARN
+  local i
+  esc_audit
+  MON_ESC_NBAD=$ESC_NBAD; MON_ESC_NWARN=$ESC_NWARN
+  MON_ESC_ITER=""
+  for i in "${!ESC_LEVELS[@]}"; do
+    if [ "${ESC_LEVELS[$i]}" = bad ]; then MON_ESC_ITER="${ESC_TEXT[$i]}"; break; fi
+  done
+  if [ -z "$MON_ESC_ITER" ]; then
+    for i in "${!ESC_LEVELS[@]}"; do
+      if [ "${ESC_LEVELS[$i]}" = warn ]; then MON_ESC_ITER="${ESC_TEXT[$i]}"; break; fi
+    done
+  fi
+  [ -n "$MON_ESC_ITER" ] || MON_ESC_ITER="$(t mon_esc_ok)"
+}
+
 mon_sysinfo() {
   local up _a l1 l2 l3 _b
   if [ -r "$MON_PROC_ROOT/uptime" ]; then
@@ -2255,6 +2577,13 @@ mon_sample() {
   mon_net
   mon_procs
   mon_activity
+  # A auditoria lê sudoers, cron e /proc: corre no arranque e a cada 15 amostras.
+  if [ "${MON_ESC_TICK:-0}" -le 0 ]; then
+    mon_escalation
+    MON_ESC_TICK=15
+  else
+    MON_ESC_TICK=$(( MON_ESC_TICK - 1 ))
+  fi
 
   if [ "$MON_FIRST" = "1" ]; then
     MON_RX_RATE=0; MON_TX_RATE=0; MON_DR_RATE=0; MON_DW_RATE=0
@@ -2313,7 +2642,7 @@ mon_frame() { # largura altura -> MON_FRAME
   L+=("  ${MON_CB}$(t mon_procs)${MON_C0} ${MON_CDIM}· ${MON_COUNT} total${MON_C0}")
   L+=("  ${MON_CDIM}$(printf '%6s %-10s %5s %5s  %s' PID USER CPU% MEM% COMMAND)${MON_C0}")
 
-  local maxrows=$(( h - 17 ))
+  local maxrows=$(( h - 18 ))
   [ "$maxrows" -lt 3 ] && maxrows=3
   [ "$maxrows" -gt 10 ] && maxrows=10
   if [ "${#MON_ROWS[@]}" -gt 0 ]; then
@@ -2333,6 +2662,17 @@ mon_frame() { # largura altura -> MON_FRAME
   mon_rule "" "$w"; L+=("$MON_RULE")
   mon_cut "$MON_ACT" "$(( w - 12 ))"
   L+=("  ${MON_CCY}$(t mon_act_label)${MON_C0}  ${MON_CUT}")
+
+  mon_rule "" "$w"; L+=("$MON_RULE")
+  if [ "${MON_ESC_NBAD:-0}" -gt 0 ]; then
+    mon_cut "${MON_ESC_ITER:-}" "$(( w - 34 ))"
+    L+=("  ${MON_CCY}$(t mon_esc_label)${MON_C0}  ${MON_CR}$(t mon_esc_crit "$MON_ESC_NBAD")${MON_C0}  ${MON_CDIM}${MON_CUT}${MON_C0}")
+  elif [ "${MON_ESC_NWARN:-0}" -gt 0 ]; then
+    mon_cut "${MON_ESC_ITER:-}" "$(( w - 34 ))"
+    L+=("  ${MON_CCY}$(t mon_esc_label)${MON_C0}  ${MON_CY}$(t mon_esc_warn "$MON_ESC_NWARN")${MON_C0}  ${MON_CDIM}${MON_CUT}${MON_C0}")
+  else
+    L+=("  ${MON_CCY}$(t mon_esc_label)${MON_C0}  ${MON_CG}$(t mon_esc_ok)${MON_C0}")
+  fi
 
   mon_rule "" "$w"; L+=("$MON_RULE")
   L+=("  ${MON_CDIM}$(t mon_hint "$MON_INTERVAL")${MON_C0}")

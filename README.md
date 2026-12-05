@@ -27,17 +27,26 @@ Extras opcionais: UFW ou firewalld com política `deny incoming`, SELinux (etiqu
 
 O menu **Atualizações** tem três escolhas — `update` (só o índice), `upgrade` (instala) e **ambas** — e regista cada operação para poder ser revertida individualmente.
 
-Também tem um modo **verificar estado** (só leitura, ✅/❌/⚠️) que podes correr por cron ou CI com `--status` — sai com código 1 se algum controlo estiver em falta.
+Também tem um modo **verificar estado** (só leitura, ✅/❌/⚠️) que podes correr por cron ou CI com `--status` — sai com código 1 se algum controlo estiver em falta. Inclui uma auditoria de escalada de privilégios, também só de leitura: sudo com `NOPASSWD`/comandos de risco, binários SUID/SGID, cron/timers graváveis por outros, capabilities perigosas, processos root a correr de caminhos graváveis e credenciais/chaves legíveis por outros.
 
 ### Instalação
+
+Uma linha, a partir do GitHub — fica em `/usr/local/bin/sshield` e passa a estar disponível para todos os utilizadores, em qualquer diretório:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/antonioferreira2/sshield-hardening/main/install.sh | sudo bash
+sshield --help
+```
+
+Ou a partir do repositório clonado:
 
 ```bash
 git clone https://github.com/antonioferreira2/sshield-hardening.git
 cd sshield-hardening
-sudo ./sshield.sh
+sudo bash install.sh
 ```
 
-Não há dependências a instalar: usa `whiptail` (ou `dialog`) se existirem e, caso contrário, um menu de texto simples.
+Para desinstalar: `sudo rm -f /usr/local/bin/sshield`. Não há dependências a instalar: usa `whiptail` (ou `dialog`) se existirem e, caso contrário, um menu de texto simples.
 
 ### Uso
 
@@ -60,7 +69,7 @@ Um dashboard estilo `htop`, dentro do mesmo ficheiro, que **só lê** — não a
 ./sshield.sh --monitor --interval 1 # a cada segundo
 ```
 
-Mostra CPU total (com histórico em sparkline e por núcleo), memória e swap, disco (`/`) com leitura/escrita por segundo, rede por interface com taxas, os processos que mais consomem CPU (USER, CPU%, MEM%, comando) e a linha **ATIVO**, que segue a árvore de processos do `sshield.sh` (inclui o comando filho que está a correr, ex.: `apt-get`/`dnf`).
+Mostra CPU total (com histórico em sparkline e por núcleo), memória e swap, disco (`/`) com leitura/escrita por segundo, rede por interface com taxas, os processos que mais consomem CPU (USER, CPU%, MEM%, comando) e a linha **ATIVO**, que segue a árvore de processos do `sshield.sh` (inclui o comando filho que está a correr, ex.: `apt-get`/`dnf`) e a linha **ESCALADA**, com o resumo dos vetores de escalada encontrados (atualizada a cada 15 amostras).
 
 Teclas: `q` sair, `+`/`-` aumentar/diminuir o intervalo, `r` limpar o histórico. Num servidor, sugere-se abri-lo noutro terminal ou num split do `tmux` (`Ctrl-b %` ou `Ctrl-b "`), mas o script não cria sessões `tmux` — se não houver terminal interativo imprime **um** frame e sai. O `--dry-run` não o afeta: o monitor já é só de leitura.
 
@@ -132,17 +141,26 @@ Optional extras: UFW or firewalld with a `deny incoming` policy, SELinux port la
 
 The **Updates** menu offers three choices — `update` (index only), `upgrade` (install) and **both** — and records each operation so it can be reverted on its own.
 
-A read-only **status** mode (✅/❌/⚠️) can be run from cron or CI with `--status` — it exits with code 1 when any check fails.
+A read-only **status** mode (✅/❌/⚠️) can be run from cron or CI with `--status` — it exits with code 1 when any check fails. It includes a read-only privilege-escalation audit: sudo with `NOPASSWD`/risky commands, SUID/SGID binaries, cron/timers writable by others, dangerous capabilities, root processes running from writable paths and credentials/keys readable by others.
 
 ### Install
+
+One line from GitHub — it goes to `/usr/local/bin/sshield` and is available to every user, from any directory:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/antonioferreira2/sshield-hardening/main/install.sh | sudo bash
+sshield --help
+```
+
+Or from a cloned repository:
 
 ```bash
 git clone https://github.com/antonioferreira2/sshield-hardening.git
 cd sshield-hardening
-sudo ./sshield.sh
+sudo bash install.sh
 ```
 
-No dependencies to install: it uses `whiptail` (or `dialog`) when available and falls back to a plain text menu.
+To uninstall: `sudo rm -f /usr/local/bin/sshield`. No dependencies to install: it uses `whiptail` (or `dialog`) when available and falls back to a plain text menu.
 
 ### Usage
 
@@ -165,7 +183,7 @@ An `htop`-style dashboard built into the same file that is **read-only** — it 
 ./sshield.sh --monitor --interval 1 # every second
 ```
 
-It shows total CPU (sparkline history and per core), memory and swap, disk (`/`) with read/write per second, per-interface network rates, the top CPU processes (USER, CPU%, MEM%, command) and an **ACTIVE** line that follows the `sshield.sh` process tree (including the child command currently running, e.g. `apt-get`/`dnf`).
+It shows total CPU (sparkline history and per core), memory and swap, disk (`/`) with read/write per second, per-interface network rates, the top CPU processes (USER, CPU%, MEM%, command), an **ACTIVE** line that follows the `sshield.sh` process tree (including the child command currently running, e.g. `apt-get`/`dnf`) and an **ESCALATION** line summarising the privilege-escalation vectors found (refreshed every 15 samples).
 
 Keys: `q` quit, `+`/`-` change the interval, `r` clear the history. On a server, run it in another terminal or a `tmux` split (`Ctrl-b %` or `Ctrl-b "`), but the script never creates a `tmux` session — without an interactive terminal it prints **one** frame and exits. `--dry-run` does not affect it: the monitor is read-only anyway.
 
