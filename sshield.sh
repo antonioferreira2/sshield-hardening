@@ -4,7 +4,7 @@
 #  Ubuntu/Debian and RHEL/CentOS/AlmaLinux/Rocky
 #
 #  Author : António Lourenço Ferreira
-#  Version: 1.2.1
+#  Version: 1.2.2
 #  License: MIT
 #
 #  Quick start:
@@ -20,7 +20,7 @@
 # =============================================================================
 set -uo pipefail
 
-VERSION="1.2.1"
+VERSION="1.2.2"
 AUTHOR="António Lourenço Ferreira"
 PROG="SSHield"
 
