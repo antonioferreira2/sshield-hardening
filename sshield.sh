@@ -286,6 +286,15 @@ _msg s_rolled_back "Repus a configuração anterior e reiniciei com ela." \
 _msg s_rollback_fail "Não consegui repor o backup sozinho.\nUsa 'Desfazer' ou repõe à mão a partir de:\n%s\n\nLog: %s" \
   "I could not restore the backup automatically.\nUse 'Undo' or restore by hand from:\n%s\n\nLog: %s" \
   "Je n'ai pas pu restaurer la sauvegarde automatiquement.\nUtilisez 'Annuler' ou restaurez à la main depuis :\n%s\n\nJournal : %s" "No pude restaurar la copia automáticamente.\nUsa 'Deshacer' o restaura a mano desde:\n%s\n\nRegistro: %s"
+_msg s_verify_bad "O estado efetivo ficou diferente do pretendido:\n\n%s" \
+  "The effective state does not match what was intended:\n\n%s" \
+  "L'état effectif ne correspond pas à ce qui était prévu :\n\n%s" "El estado efectivo no coincide con lo esperado:\n\n%s"
+_msg s_verify_nolisten "  • nada à escuta na porta %s" "  • nothing listening on port %s" \
+  "  • rien à l'écoute sur le port %s" "  • nada a la escucha en el puerto %s"
+_msg s_verify_nobk "Sem snapshot desta sessão para repor. Confirma à mão e vê o log: %s" \
+  "No snapshot from this session to restore. Check by hand and see the log: %s" \
+  "Aucun instantané de cette session à restaurer. Vérifie à la main et regarde le journal : %s" \
+  "No hay copia de esta sesión que restaurar. Compruébalo a mano y mira el registro: %s"
 _msg s_validate_firewall_off "UFW não está instalado/ativo — salto a parte da firewall. Podes ativá-lo em Extras." \
   "UFW is not installed/active — skipping the firewall part. You can enable it under Extras." \
   "UFW n'est pas installé/actif — je saute la partie pare-feu. Vous pouvez l'activer dans Extras." "UFW no está instalado/activo — me salto la parte del cortafuegos. Puedes activarlo en Extras."
@@ -1439,6 +1448,65 @@ commit_ssh() { # titulo
   return 1
 }
 
+# --- Verificação do estado efetivo -------------------------------------------
+# Depois de cada passo que escreve configuração, confere-se o que o sshd -T
+# devolve e, quando o serviço foi reiniciado, se a porta está mesmo à escuta.
+# Uma divergência repõe o snapshot do passo em vez de deixar o servidor num
+# estado que "parece aplicado" mas não está.
+
+# Portas TCP à escuta (ss, com netstat como alternativa).
+listen_any() { # porta
+  if have ss; then ss -ltn 2>/dev/null | awk '{ print $4 }' | grep -qE "[:.]$1\$"
+  elif have netstat; then netstat -ltn 2>/dev/null | awk '{ print $4 }' | grep -qE "[:.]$1\$"
+  else return 2; fi
+}
+
+# Espera que a porta apareça à escuta (o sshd demora um instante a reiniciar).
+# 0 = à escuta, ou não verificável neste sistema.
+wait_listen() { # porta [segundos]
+  if $DRY_RUN; then log "DRY-RUN: escuta em $1/tcp (não verificada)"; return 0; fi
+  local p="$1" waited=0 max="${2:-6}" rc
+  while [ "$waited" -lt "$max" ]; do
+    listen_any "$p"; rc=$?
+    [ "$rc" -eq 2 ] && { log "verificação: sem ss/netstat, escuta não conferida"; return 0; }
+    [ "$rc" -eq 0 ] && return 0
+    sleep 1; waited=$(( waited + 1 ))
+  done
+  return 1
+}
+
+# verify_effective <titulo> <porta|""> <Chave=Valor>...
+# 0 = tudo como pretendido; 1 = divergiu (snapshot reposto e msgbox mostrada).
+verify_effective() {
+  local title="$1" port="${2:-}" item key want got diffs="" n=0 extra
+  if [ "$#" -ge 2 ]; then shift 2; else shift; fi
+  for item in "$@"; do
+    key="${item%%=*}"; want="${item#*=}"
+    got="$(effective "$key")"
+    [ "$got" = "$want" ] && continue
+    n=$(( n + 1 ))
+    diffs="${diffs}  • ${key}: ${got:-?} → ${want}"$'\n'
+    log "verificação: $key efectivo='${got:-}' pretendido='$want'"
+  done
+  if [ -n "$port" ] && ! wait_listen "$port"; then
+    n=$(( n + 1 ))
+    diffs="${diffs}$(t s_verify_nolisten "$port")"$'\n'
+    log "verificação: nada à escuta em $port/tcp"
+  fi
+  if [ "$n" -eq 0 ]; then
+    log "verificação ok:${*:+ $*}${port:+ | porta $port}"
+    return 0
+  fi
+  if [ -n "$BK_DIR" ] && [ -d "$BK_DIR" ]; then
+    if rollback_ssh "estado efectivo divergente"; then extra="$(t s_rolled_back)"
+    else extra="$(t s_rollback_fail "$BK_DIR" "$LOGFILE")"; fi
+  else
+    extra="$(t s_verify_nobk "$LOGFILE")"
+  fi
+  ui_msgbox "$title" "$(t s_verify_bad "$diffs")"$'\n\n'"$extra"
+  return 1
+}
+
 ufw_installed() { have ufw; }
 
 ufw_active() {
@@ -1760,6 +1828,15 @@ ListenStream=$SSH_PORT
 
   if ! commit_ssh "$(t s_port_title)"; then return 1; fi
 
+  # O sshd -T tem de mostrar a porta nova e o serviço tem de estar à escuta nela.
+  # Em modo socket o Port do ficheiro é ignorado (conta o ListenStream), por isso
+  # só se confere a escuta.
+  if [ "$socket_mode" = yes ]; then
+    if ! verify_effective "$(t s_port_title)" "$SSH_PORT"; then return 1; fi
+  else
+    if ! verify_effective "$(t s_port_title)" "$SSH_PORT" "Port=$SSH_PORT"; then return 1; fi
+  fi
+
   local smsg
   if [ "$socket_mode" = yes ]; then smsg="$(t s_port_socket_yes)"; else smsg="$(t s_port_socket_no)"; fi
   ui_msgbox "$(t s_port_title)" "$(t s_port_done "$SSH_PORT" "$smsg" "$SSH_PORT" "$ADMIN_USER")"
@@ -1778,6 +1855,7 @@ step_root() {
   ensure_backup || return 1
   if ! dropin_set "PermitRootLogin" "no"; then ui_msgbox "$(t s_root_title)" "$(t s_write_err "$LOGFILE")"; return 1; fi
   if ! check_conflicts "PermitRootLogin"; then ui_msgbox "$(t conflict_t)" "$(t conflict_keep)"; return 1; fi
+  if ! verify_effective "$(t s_root_title)" "" "PermitRootLogin=no"; then return 1; fi
   ui_msgbox "$(t s_root_title)" "$(t s_root_done "$ADMIN_USER")"
   return 0
 }
@@ -1800,6 +1878,9 @@ step_keys() {
     return 1
   fi
   if ! check_conflicts "PasswordAuthentication"; then ui_msgbox "$(t conflict_t)" "$(t conflict_keep)"; return 1; fi
+  if ! verify_effective "$(t s_keys_title)" "" \
+       "PasswordAuthentication=no" "KbdInteractiveAuthentication=no" \
+       "PubkeyAuthentication=yes"; then return 1; fi
   ui_msgbox "$(t s_keys_title)" "$(t s_keys_done)"
   return 0
 }
@@ -1824,6 +1905,14 @@ step_validate() {
   if ! reload_ssh; then
     ui_msgbox "$(t s_restart_fail_t)" "$(t s_restart_fail_text "$LOGFILE" "$BK_DIR")"
     return 1
+  fi
+  # Confirma que o serviço ficou à escuta onde a configuração efetiva diz.
+  if is_socket_activated; then
+    if ! verify_effective "$(t s_validate_title)" "$SSH_PORT"; then return 1; fi
+  else
+    local vport
+    vport="$(effective Port)"; vport="${vport:-22}"
+    if ! verify_effective "$(t s_validate_title)" "$vport" "Port=$vport"; then return 1; fi
   fi
   if $DRY_RUN; then
     ui_msgbox "$(t s_validate_title)" "$(t s_validate_ok_sim "$note")"
@@ -2153,6 +2242,9 @@ extra_tuning() {
     return 1
   fi
   if ! commit_ssh "$(t tune_title)"; then return 1; fi
+  if ! verify_effective "$(t tune_title)" "" \
+       "MaxAuthTries=3" "LoginGraceTime=30" "X11Forwarding=no" \
+       "ClientAliveInterval=300" "ClientAliveCountMax=2"; then return 1; fi
   ui_msgbox "$(t tune_title)" "$(t tune_done)"
   return 0
 }
@@ -2170,6 +2262,8 @@ extra_allow_users() {
   ensure_backup || return 1
   if ! dropin_set "AllowUsers" "$users"; then ui_msgbox "$(t allow_title)" "$(t s_write_err "$LOGFILE")"; return 1; fi
   if ! commit_ssh "$(t allow_title)"; then return 1; fi
+  if ! verify_effective "$(t allow_title)" "" \
+       "AllowUsers=$(printf '%s' "$users" | tr -s ' ')"; then return 1; fi
   ui_msgbox "$(t allow_title)" "$(t allow_done "$users")"
   return 0
 }
