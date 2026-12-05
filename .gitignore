@@ -1,1 +1,43 @@
+# Segredos e ficheiros locais — nunca para o Git.
+# (o repositório é privado hoje, mas tem de ficar limpo para quando for público)
+
+# credenciais de servidores de teste
 credenciais.txt
+credenciais*.txt
+*credencia*.txt
+!credenciais.example.txt
+
+# chaves e material SSH
+*.pem
+*.key
+*.ppk
+*.p12
+*.pfx
+id_rsa*
+id_dsa*
+id_ecdsa*
+id_ed25519*
+.ssh/
+
+# variáveis de ambiente e ficheiros de configuração locais
+.env
+.env.*
+!.env.example
+*.local
+
+# resultados de testes / artefactos
+*.log
+*.bak
+*.orig
+*.rej
+*.tmp
+*.swp
+*~
+/tmp/
+/backups/
+/var-backups/
+
+# lixo de sistema operativo
+.DS_Store
+Thumbs.db
+desktop.ini
