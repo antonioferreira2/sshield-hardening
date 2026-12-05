@@ -423,6 +423,29 @@ _msg esc_cred_bad "Ficheiros sensíveis legíveis por outros: %s" \
   "Sensitive files readable by others: %s"
 _msg esc_cred_bak "Backups de ficheiros sensíveis legíveis por outros: %s" \
   "Backups of sensitive files readable by others: %s"
+
+# Dicas de remediação: cada linha ❌/⚠️ do --status diz o que fazer a seguir.
+# São texto apenas — o relatório continua a não alterar nada.
+_msg hint_menu "→ menu: %s" "→ menu: %s"
+_msg hint_sub "→ menu: %s → %s" "→ menu: %s → %s"
+_msg hint_cmd "→ %s" "→ %s"
+_msg hint_root "→ corre com sudo para verificar" "→ run with sudo to check"
+_msg hint_unsup "nesta distro só o --status funciona" "on this distro only --status works"
+_msg hint_syntax "corrige o sshd_config e testa com sudo sshd -t" "fix sshd_config and test with sudo sshd -t"
+_msg hint_sudo "revê as entradas com sudo visudo" "review the entries with sudo visudo"
+_msg hint_suid "confirma o pacote: dpkg -S <ficheiro> ou rpm -qf <ficheiro>" \
+  "check the package: dpkg -S <file> or rpm -qf <file>"
+_msg hint_cron "tira a escrita a outros: sudo chmod o-w <caminho>" \
+  "remove other-write: sudo chmod o-w <path>"
+_msg hint_caps "remove a capability: sudo setcap -r <binário>" \
+  "drop the capability: sudo setcap -r <binary>"
+_msg hint_getcap "instala o pacote libcap2-bin" "install the libcap2-bin package"
+_msg hint_proc "move o binário para /usr e reinicia o serviço" \
+  "move the binary to /usr and restart the service"
+_msg hint_cred "fecha as permissões: sudo chmod 600 <ficheiro>" \
+  "tighten permissions: sudo chmod 600 <file>"
+_msg hint_cred_bak "remove o backup ou faz sudo chmod 600 <ficheiro>" \
+  "delete the backup or sudo chmod 600 <file>"
 _msg mon_esc_label "ESCALADA" "ESCALATION"
 _msg mon_esc_ok "sem vetores óbvios" "no obvious vectors"
 _msg mon_esc_crit "%s crítico(s)" "%s critical"
@@ -1877,10 +1900,10 @@ STATUS_NOROOT=0
 # -----------------------------------------------------------------------------
 ESC_LEVELS=(); ESC_TEXT=(); ESC_NBAD=0; ESC_NWARN=0
 
-esc_reset() { ESC_LEVELS=(); ESC_TEXT=(); ESC_NBAD=0; ESC_NWARN=0; }
+esc_reset() { ESC_LEVELS=(); ESC_TEXT=(); ESC_HINTS=(); ESC_NBAD=0; ESC_NWARN=0; }
 
-esc_add() { # nível texto
-  ESC_LEVELS+=("$1"); ESC_TEXT+=("$2")
+esc_add() { # nível texto [dica]
+  ESC_LEVELS+=("$1"); ESC_TEXT+=("$2"); ESC_HINTS+=("${3:-}")
   [ "$1" = bad ] && ESC_NBAD=$(( ESC_NBAD + 1 ))
   [ "$1" = warn ] && ESC_NWARN=$(( ESC_NWARN + 1 ))
   return 0
@@ -1938,9 +1961,9 @@ esc_sudo() {
   done
   local who
   who="$(esc_list 3 ${np_users[@]+"${np_users[@]}"})"
-  if [ "$read_any" = 0 ]; then esc_add warn "$(t esc_sudo_unread)"
-  elif [ "$direct" -gt 0 ]; then esc_add bad "$(t esc_sudo_direct "$n_nopass" "$who")"
-  elif [ "$n_nopass" -gt 0 ]; then esc_add warn "$(t esc_sudo_nopasswd "$n_nopass" "$who")"
+  if [ "$read_any" = 0 ]; then esc_add warn "$(t esc_sudo_unread)" "$(t hint_root)"
+  elif [ "$direct" -gt 0 ]; then esc_add bad "$(t esc_sudo_direct "$n_nopass" "$who")" "$(t hint_sudo)"
+  elif [ "$n_nopass" -gt 0 ]; then esc_add warn "$(t esc_sudo_nopasswd "$n_nopass" "$who")" "$(t hint_sudo)"
   else esc_add ok "$(t esc_sudo_ok)"; fi
 }
 
@@ -1983,8 +2006,8 @@ esc_suid() {
     elif ! esc_pkg_owned "$f"; then odd+=("$f"); fi
   done < <(find /bin /sbin /usr/bin /usr/sbin /usr/local/bin /usr/local/sbin \
              -xdev -type f \( -perm -4000 -o -perm -2000 \) 2>/dev/null)
-  if [ "${#bad[@]}" -gt 0 ]; then esc_add bad "$(t esc_suid_bad "$(esc_list 3 "${bad[@]}")")"
-  elif [ "${#odd[@]}" -gt 0 ]; then esc_add warn "$(t esc_suid_odd "$(esc_list 3 "${odd[@]}")")"
+  if [ "${#bad[@]}" -gt 0 ]; then esc_add bad "$(t esc_suid_bad "$(esc_list 3 "${bad[@]}")")" "$(t hint_suid)"
+  elif [ "${#odd[@]}" -gt 0 ]; then esc_add warn "$(t esc_suid_odd "$(esc_list 3 "${odd[@]}")")" "$(t hint_suid)"
   else esc_add ok "$(t esc_suid_ok "$total")"; fi
 }
 
@@ -2030,21 +2053,21 @@ esc_cron() {
     done < "$f"
   done
   for p in ${ESC_CRON_HITS[@]+"${ESC_CRON_HITS[@]}"}; do hits+=("$p"); done
-  if [ "${#hits[@]}" -gt 0 ]; then esc_add bad "$(t esc_cron_bad "$(esc_list 3 "${hits[@]}")")"
+  if [ "${#hits[@]}" -gt 0 ]; then esc_add bad "$(t esc_cron_bad "$(esc_list 3 "${hits[@]}")")" "$(t hint_cron)"
   else esc_add ok "$(t esc_cron_ok)"; fi
 }
 
 esc_caps() {
   local line
   local -a hits=()
-  if ! have getcap; then esc_add warn "$(t esc_caps_nogetc)"; return 0; fi
+  if ! have getcap; then esc_add warn "$(t esc_caps_nogetc)" "$(t hint_getcap)"; return 0; fi
   while IFS= read -r line; do
     case "$line" in
       *cap_setuid*|*cap_setgid*|*cap_sys_admin*|*cap_dac_read_search*|*cap_sys_ptrace*|*cap_sys_module*|*cap_bpf*|*cap_setfcap*)
         hits+=("${line%% *}");;
     esac
   done < <(getcap -r /usr/bin /usr/sbin /usr/local/bin /usr/local/sbin /bin /sbin /opt 2>/dev/null)
-  if [ "${#hits[@]}" -gt 0 ]; then esc_add bad "$(t esc_caps_bad "$(esc_list 3 "${hits[@]}")")"
+  if [ "${#hits[@]}" -gt 0 ]; then esc_add bad "$(t esc_caps_bad "$(esc_list 3 "${hits[@]}")")" "$(t hint_caps)"
   else esc_add ok "$(t esc_caps_ok)"; fi
 }
 
@@ -2068,7 +2091,7 @@ esc_procs() {
     seen+="$exe "
     hits+=("$exe")
   done
-  if [ "${#hits[@]}" -gt 0 ]; then esc_add bad "$(t esc_proc_bad "$(esc_list 3 "${hits[@]}")")"
+  if [ "${#hits[@]}" -gt 0 ]; then esc_add bad "$(t esc_proc_bad "$(esc_list 3 "${hits[@]}")")" "$(t hint_proc)"
   else esc_add ok "$(t esc_proc_ok)"; fi
 }
 
@@ -2105,15 +2128,15 @@ esc_creds() {
   done < <(find /etc /root /home -maxdepth 4 -type f \
              \( -name '*.bak' -o -name '*.old' -o -name '*.orig' -o -name '*~' \) \
              -perm -0004 ! -path '/etc/ssl/*' 2>/dev/null)
-  if [ "${#bad[@]}" -gt 0 ]; then esc_add bad "$(t esc_cred_bad "$(esc_list 3 "${bad[@]}")")"
+  if [ "${#bad[@]}" -gt 0 ]; then esc_add bad "$(t esc_cred_bad "$(esc_list 3 "${bad[@]}")")" "$(t hint_cred)"
   else esc_add ok "$(t esc_cred_ok)"; fi
-  if [ "${#bak[@]}" -gt 0 ]; then esc_add warn "$(t esc_cred_bak "$(esc_list 3 "${bak[@]}")")"; fi
+  if [ "${#bak[@]}" -gt 0 ]; then esc_add warn "$(t esc_cred_bak "$(esc_list 3 "${bak[@]}")")" "$(t hint_cred_bak)"; fi
   return 0
 }
 
 esc_audit() {
   esc_reset
-  [ "$(id -u)" -eq 0 ] || esc_add warn "$(t esc_noroot)"
+  [ "$(id -u)" -eq 0 ] || esc_add warn "$(t esc_noroot)" "$(t hint_root)"
   esc_sudo
   esc_suid
   esc_cron
@@ -2124,8 +2147,11 @@ esc_audit() {
 }
 
 st_ok()   { REPORT+="${MARK_OK} $1"$'\n'; N_OK=$((N_OK + 1)); }
-st_bad()  { REPORT+="${MARK_NO} $1"$'\n'; N_BAD=$((N_BAD + 1)); }
-st_warn() { REPORT+="${MARK_WARN} $1"$'\n'; N_WARN=$((N_WARN + 1)); }
+# A dica (2.o argumento) fica indentada por baixo da linha, para se ver a que
+# controlo pertence.
+st_hint() { [ -n "${1:-}" ] && REPORT+="      $1"$'\n'; return 0; }
+st_bad()  { REPORT+="${MARK_NO} $1"$'\n'; st_hint "${2:-}"; N_BAD=$((N_BAD + 1)); }
+st_warn() { REPORT+="${MARK_WARN} $1"$'\n'; st_hint "${2:-}"; N_WARN=$((N_WARN + 1)); }
 
 status_build() {
   REPORT=""; N_OK=0; N_BAD=0; N_WARN=0
@@ -2144,56 +2170,56 @@ status_build() {
 
   local dl
   dl="$(t st_distro "$DISTRO_NAME" "$(pkg_label)" "$(firewall_label)" "$SELINUX")"
-  if [ "$FAMILY" = unknown ]; then st_bad "$dl"; else st_ok "$dl"; fi
+  if [ "$FAMILY" = unknown ]; then st_bad "$dl" "$(t hint_cmd "$(t hint_unsup)")"; else st_ok "$dl"; fi
 
-  if [ "$noroot" = 1 ]; then st_warn "$(t st_noroot "$(basename "$DROPIN")")"
+  if [ "$noroot" = 1 ]; then st_warn "$(t st_noroot "$(basename "$DROPIN")")" "$(t hint_root)"
   elif [ -f "$DROPIN" ]; then st_ok "$(t st_dropin)"
-  else st_bad "$(t st_dropin)"; fi
+  else st_bad "$(t st_dropin)" "$(t hint_menu "$(t m_backup)")"; fi
 
-  if [ "$noroot" = 1 ]; then st_warn "$(t st_noroot Port)"; else
+  if [ "$noroot" = 1 ]; then st_warn "$(t st_noroot Port)" "$(t hint_root)"; else
     v="$(effective Port)"
     if [ "$v" = "$SSH_PORT" ]; then st_ok "$(t st_port "$v")"
-    else st_bad "$(t st_port_bad "${v:-22}" "$SSH_PORT")"; fi
+    else st_bad "$(t st_port_bad "${v:-22}" "$SSH_PORT")" "$(t hint_menu "$(t m_port)")"; fi
   fi
 
-  if [ "$noroot" = 1 ]; then st_warn "$(t st_noroot PermitRootLogin)"; else
+  if [ "$noroot" = 1 ]; then st_warn "$(t st_noroot PermitRootLogin)" "$(t hint_root)"; else
     v="$(effective PermitRootLogin)"
-    case "$v" in no|prohibit-password|without-password) st_ok "$(t st_root)";; *) st_bad "$(t st_root_bad "${v:-yes}")";; esac
+    case "$v" in no|prohibit-password|without-password) st_ok "$(t st_root)";; *) st_bad "$(t st_root_bad "${v:-yes}")" "$(t hint_menu "$(t m_root)")";; esac
   fi
 
-  if [ "$noroot" = 1 ]; then st_warn "$(t st_noroot PasswordAuthentication)"; else
+  if [ "$noroot" = 1 ]; then st_warn "$(t st_noroot PasswordAuthentication)" "$(t hint_root)"; else
     v="$(effective PasswordAuthentication)"
-    if [ "$v" = "no" ]; then st_ok "$(t st_pass)"; else st_bad "$(t st_pass_bad "${v:-yes}")"; fi
+    if [ "$v" = "no" ]; then st_ok "$(t st_pass)"; else st_bad "$(t st_pass_bad "${v:-yes}")" "$(t hint_menu "$(t m_keys)")"; fi
   fi
 
-  if [ "$noroot" = 1 ]; then st_warn "$(t st_noroot KbdInteractiveAuthentication)"; else
+  if [ "$noroot" = 1 ]; then st_warn "$(t st_noroot KbdInteractiveAuthentication)" "$(t hint_root)"; else
     v="$(effective KbdInteractiveAuthentication)"
-    if [ "$v" = "no" ]; then st_ok "$(t st_kbd)"; else st_warn "$(t st_kbd_bad "${v:-?}")"; fi
+    if [ "$v" = "no" ]; then st_ok "$(t st_kbd)"; else st_warn "$(t st_kbd_bad "${v:-?}")" "$(t hint_menu "$(t m_keys)")"; fi
   fi
 
-  if [ "$noroot" = 1 ]; then st_warn "$(t st_noroot PubkeyAuthentication)"; else
+  if [ "$noroot" = 1 ]; then st_warn "$(t st_noroot PubkeyAuthentication)" "$(t hint_root)"; else
     v="$(effective PubkeyAuthentication)"
-    if [ "$v" = "no" ]; then st_bad "$(t st_pubkey_bad)"; else st_ok "$(t st_pubkey)"; fi
+    if [ "$v" = "no" ]; then st_bad "$(t st_pubkey_bad)" "$(t hint_menu "$(t m_keys)")"; else st_ok "$(t st_pubkey)"; fi
   fi
 
-  if [ "$uid" -ne 0 ]; then st_warn "$(t st_syntax_noroot)"; else
+  if [ "$uid" -ne 0 ]; then st_warn "$(t st_syntax_noroot)" "$(t hint_root)"; else
     local out rc=0
     out="$(sshd_test)" || rc=$?
-    if [ "$rc" -eq 0 ]; then st_ok "$(t st_syntax)"; else st_bad "$(t st_syntax_bad)"; fi
+    if [ "$rc" -eq 0 ]; then st_ok "$(t st_syntax)"; else st_bad "$(t st_syntax_bad)" "$(t hint_cmd "$(t hint_syntax)")"; fi
   fi
 
   local fwl
   fwl="$(firewall_label)"
   if fw_active; then
-    if fw_has_rule "$SSH_PORT"; then st_ok "$(t st_fw "$fwl" "$SSH_PORT")"; else st_warn "$(t st_fw_partial "$fwl" "$SSH_PORT")"; fi
+    if fw_has_rule "$SSH_PORT"; then st_ok "$(t st_fw "$fwl" "$SSH_PORT")"; else st_warn "$(t st_fw_partial "$fwl" "$SSH_PORT")" "$(t hint_sub "$(t m_extras)" "$(t e_ufw)")"; fi
   else
-    st_warn "$(t st_fw_off "$fwl")"
+    st_warn "$(t st_fw_off "$fwl")" "$(t hint_sub "$(t m_extras)" "$(t e_ufw)")"
   fi
 
   if selinux_on; then
     if selinux_has_port "$SSH_PORT"; then st_ok "$(t st_selinux_enf "$SSH_PORT")"
-    elif [ "$SELINUX" = Enforcing ]; then st_bad "$(t st_selinux_bad "$SSH_PORT")"
-    else st_warn "$(t st_selinux_bad "$SSH_PORT")"; fi
+    elif [ "$SELINUX" = Enforcing ]; then st_bad "$(t st_selinux_bad "$SSH_PORT")" "$(t hint_sub "$(t m_extras)" "$(t e_selinux)")"
+    else st_warn "$(t st_selinux_bad "$SSH_PORT")" "$(t hint_sub "$(t m_extras)" "$(t e_selinux)")"; fi
   fi
 
   if $DRY_RUN; then
@@ -2201,24 +2227,24 @@ status_build() {
     st_warn "$(t st_up_bad)"
     st_ok "$(t st_socket_off)"
   else
-    if have fail2ban-client && systemctl is-active fail2ban >/dev/null 2>&1; then st_ok "$(t st_f2b)"; else st_warn "$(t st_f2b_bad)"; fi
+    if have fail2ban-client && systemctl is-active fail2ban >/dev/null 2>&1; then st_ok "$(t st_f2b)"; else st_warn "$(t st_f2b_bad)" "$(t hint_sub "$(t m_extras)" "$(t e_fail2ban)")"; fi
     case "$FAMILY" in
       debian)
-        if dpkg -s unattended-upgrades >/dev/null 2>&1; then st_ok "$(t st_up)"; else st_warn "$(t st_up_bad)"; fi;;
+        if dpkg -s unattended-upgrades >/dev/null 2>&1; then st_ok "$(t st_up)"; else st_warn "$(t st_up_bad)" "$(t hint_sub "$(t m_extras)" "$(t e_updates)")"; fi;;
       rhel)
         if [ "$PKG" = yum ]; then
-          if systemctl is-active yum-cron >/dev/null 2>&1; then st_ok "$(t st_up_rhel yum-cron)"; else st_warn "$(t st_up_bad)"; fi
+          if systemctl is-active yum-cron >/dev/null 2>&1; then st_ok "$(t st_up_rhel yum-cron)"; else st_warn "$(t st_up_bad)" "$(t hint_sub "$(t m_extras)" "$(t e_updates)")"; fi
         else
-          if systemctl is-enabled dnf-automatic.timer >/dev/null 2>&1; then st_ok "$(t st_up_rhel dnf-automatic.timer)"; else st_warn "$(t st_up_bad)"; fi
+          if systemctl is-enabled dnf-automatic.timer >/dev/null 2>&1; then st_ok "$(t st_up_rhel dnf-automatic.timer)"; else st_warn "$(t st_up_bad)" "$(t hint_sub "$(t m_extras)" "$(t e_updates)")"; fi
         fi;;
-      *) st_warn "$(t st_up_bad)";;
+      *) st_warn "$(t st_up_bad)" "$(t hint_sub "$(t m_extras)" "$(t e_updates)")";;
     esac
     if is_socket_activated; then
-      if [ -f "$SOCKET_CONF" ]; then st_ok "$(t st_socket "$SSH_PORT")"; else st_bad "$(t st_socket_bad)"; fi
+      if [ -f "$SOCKET_CONF" ]; then st_ok "$(t st_socket "$SSH_PORT")"; else st_bad "$(t st_socket_bad)" "$(t hint_menu "$(t m_port)")"; fi
     fi
   fi
 
-  if user_has_key "$ADMIN_USER"; then st_ok "$(t st_key "$ADMIN_USER")"; else st_warn "$(t st_key_bad "$ADMIN_USER")"; fi
+  if user_has_key "$ADMIN_USER"; then st_ok "$(t st_key "$ADMIN_USER")"; else st_warn "$(t st_key_bad "$ADMIN_USER")" "$(t hint_menu "$(t m_keys)")"; fi
 
   # Vetores de escalada (só leitura): sudo, SUID/SGID, cron, capabilities,
   # processos root e credenciais.
@@ -2227,8 +2253,8 @@ status_build() {
   for i in "${!ESC_LEVELS[@]}"; do
     case "${ESC_LEVELS[$i]}" in
       ok) st_ok "${ESC_TEXT[$i]}";;
-      warn) st_warn "${ESC_TEXT[$i]}";;
-      *) st_bad "${ESC_TEXT[$i]}";;
+      warn) st_warn "${ESC_TEXT[$i]}" "${ESC_HINTS[$i]:-}";;
+      *) st_bad "${ESC_TEXT[$i]}" "${ESC_HINTS[$i]:-}";;
     esac
   done
 
