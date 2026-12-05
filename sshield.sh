@@ -34,7 +34,7 @@ SSH_PORT="2222"
 DRY_RUN=false
 STATUS_ONLY=false
 MONITOR_ONLY=false
-UI_LANG="pt"
+UI_LANG="en"
 UI="text"
 VERBOSE="${VERBOSE:-0}"
 
@@ -76,13 +76,26 @@ PKG=""                 # apt | dnf | yum
 FIREWALL="none"        # ufw | firewalld | none
 SELINUX="Absent"       # Enforcing | Permissive | Disabled | Absent
 
-declare -A MSG_PT=() MSG_EN=()
-_msg() { MSG_PT["$1"]="$2"; MSG_EN["$1"]="$3"; }
+declare -A MSG_PT=() MSG_EN=() MSG_FR=() MSG_ES=()
+# Inglês é o idioma principal: as traduções são opcionais e caem para o inglês.
+_msg() {
+  MSG_PT["$1"]="$2"; MSG_EN["$1"]="$3"
+  [ "$#" -ge 4 ] && MSG_FR["$1"]="$4"
+  [ "$#" -ge 5 ] && MSG_ES["$1"]="$5"
+  return 0
+}
 
 t() {
   local key="$1"; shift
   local str
-  if [ "$UI_LANG" = "en" ]; then str="${MSG_EN[$key]:-$key}"; else str="${MSG_PT[$key]:-$key}"; fi
+  case "$UI_LANG" in
+    pt) str="${MSG_PT[$key]:-}" ;;
+    fr) str="${MSG_FR[$key]:-}" ;;
+    es) str="${MSG_ES[$key]:-}" ;;
+    *)  str="" ;;
+  esac
+  # cadeia de recurso: idioma pedido -> inglês -> português -> chave
+  [ -n "$str" ] || str="${MSG_EN[$key]:-${MSG_PT[$key]:-$key}}"
   # O formato vem dos textos internos (nunca do utilizador): é intencional.
   # shellcheck disable=SC2059
   if [ "$#" -gt 0 ]; then printf "$str" "$@"; else printf '%b' "$str"; fi
@@ -97,6 +110,11 @@ _msg menu_text "Utilizador: %s   |   Ficheiro: %s\nEscolhe uma opção. Nada é 
 
 _msg m_status "Verificar estado (só lê)" "Check status (read-only)"
 _msg m_status_d "Relatório ✅/❌/⚠️ de todos os controlos" "✅/❌/⚠️ report of every control"
+_msg m_vectors "Vectores de escalada (resumo)" "Escalation vectors (recap)" \
+  "Vecteurs d'escalade (résumé)" "Vectores de escalada (resumen)"
+_msg m_vectors_d "Os seis vectores, com o estado de cada um" \
+  "The six vectors, with each one's current state" \
+  "Les six vecteurs, avec l'état de chacun" "Los seis vectores, con el estado de cada uno"
 _msg m_all "Aplicar tudo (guiado)" "Apply everything (guided)"
 _msg m_all_d "Executa os passos por ordem, a confirmar cada um" "Runs the steps in order, confirming each one"
 _msg m_backup "Backup + 99-hardening.conf" "Backup + 99-hardening.conf"
@@ -117,7 +135,10 @@ _msg m_extras "Extras recomendados" "Recommended extras"
 _msg m_extras_d "Firewall, fail2ban, atualizações, afinação" "Firewall, fail2ban, updates, tuning"
 _msg m_undo "Desfazer (repor backup)" "Undo (restore backup)"
 _msg m_undo_d "Volta à configuração original" "Back to the original configuration"
-_msg m_lang "Idioma: português / English" "Language: English / português"
+_msg m_lang "Idioma: English / português / français / español" \
+  "Language: English / português / français / español" \
+  "Langue : English / português / français / español" \
+  "Idioma: English / português / français / español"
 _msg m_exit "Sair" "Exit"
 _msg m_exit_d "Fechar o SSHield" "Close SSHield"
 
@@ -416,7 +437,47 @@ _msg esc_caps_ok "Capabilities: nenhuma perigosa" "Capabilities: none dangerous"
 _msg esc_caps_bad "Capabilities perigosas: %s" "Dangerous capabilities: %s"
 _msg esc_caps_nogetc "Capabilities: getcap ausente (pacote libcap)" "Capabilities: getcap missing (libcap package)"
 _msg esc_sys_ok "Kernel: %s endurecidos" "Kernel: %s hardened"
-_msg esc_sys_bad "Kernel: parâmetros fracos (%s)" "Kernel: weak settings (%s)"
+_msg esc_sys_bad "Kernel: parâmetros fracos (%s)" "Kernel: weak settings (%s)" \
+  "Noyau : paramètres faibles (%s)" "Kernel: parámetros débiles (%s)"
+
+# Resumo dos seis vectores de escalada (um por linha, com o estado atual).
+_msg v_title "Vectores de escalada" "Key escalation vectors" \
+  "Vecteurs d'escalade" "Vectores de escalada"
+_msg v_footer "Uma verificação completa precisa de root." \
+  "A complete check needs root." \
+  "Une vérification complète nécessite root." \
+  "Una comprobación completa necesita root."
+_msg v_sudo "Configuração de sudo" "Sudo misconfigurations" \
+  "Configuration de sudo" "Configuración de sudo"
+_msg v_sudo_d "NOPASSWD, comandos de risco" "NOPASSWD, risky commands" \
+  "NOPASSWD, commandes risquées" "NOPASSWD, comandos de riesgo"
+_msg v_suid "Binários SUID/SGID" "SUID / SGID binaries" \
+  "Binaires SUID / SGID" "Binarios SUID / SGID"
+_msg v_suid_d "Executáveis abusáveis (ex.: find, bash)" \
+  "Abusable executables (e.g. find, bash)" \
+  "Exécutables détournables (ex. find, bash)" \
+  "Ejecutables abusables (p. ej. find, bash)"
+_msg v_cron "Cron e timers" "Cron jobs & timers" "Cron et timers" "Cron y timers"
+_msg v_cron_d "Scripts graváveis, rapto de tarefas" "Writable scripts, job hijacking" \
+  "Scripts modifiables, détournement de tâches" "Scripts modificables, secuestro de tareas"
+_msg v_caps "Capabilities do Linux" "Linux capabilities" \
+  "Capacités Linux" "Capacidades de Linux"
+_msg v_caps_d "Capabilities perigosas (ex.: cap_setuid)" \
+  "Dangerous caps (e.g. cap_setuid)" \
+  "Capacités dangereuses (ex. cap_setuid)" "Caps peligrosas (p. ej. cap_setuid)"
+_msg v_procs "Processos a correr" "Running processes" \
+  "Processus en cours" "Procesos en ejecución"
+_msg v_procs_d "Processos root, binários próprios" "Root processes, custom binaries" \
+  "Processus root, binaires maison" "Procesos root, binarios propios"
+_msg v_creds "Credenciais e ficheiros" "Credentials & files" \
+  "Identifiants et fichiers" "Credenciales y ficheros"
+_msg v_creds_d "Configs, backups, chaves SSH, segredos" \
+  "Configs, backups, SSH keys, secrets" \
+  "Configs, sauvegardes, clés SSH, secrets" "Configs, copias, claves SSH, secretos"
+_msg v_sysctl "Endurecimento do kernel" "Kernel hardening" \
+  "Durcissement du noyau" "Endurecimiento del kernel"
+_msg v_sysctl_d "/proc/sys (kptr, dmesg, perf, ptrace)" "/proc/sys (kptr, dmesg, perf, ptrace)" \
+  "/proc/sys (kptr, dmesg, perf, ptrace)" "/proc/sys (kptr, dmesg, perf, ptrace)"
 _msg esc_proc_ok "Processos root: binários em caminhos de confiança" \
   "Root processes: binaries in trusted paths"
 _msg esc_proc_bad "Processos root de caminhos graváveis: %s" \
@@ -1906,13 +1967,29 @@ STATUS_NOROOT=0
 # -----------------------------------------------------------------------------
 ESC_LEVELS=(); ESC_TEXT=(); ESC_NBAD=0; ESC_NWARN=0
 
-esc_reset() { ESC_LEVELS=(); ESC_TEXT=(); ESC_HINTS=(); ESC_NBAD=0; ESC_NWARN=0; }
+esc_reset() { ESC_IDS=(); ESC_LEVELS=(); ESC_TEXT=(); ESC_HINTS=(); ESC_NBAD=0; ESC_NWARN=0; }
 
-esc_add() { # nível texto [dica]
-  ESC_LEVELS+=("$1"); ESC_TEXT+=("$2"); ESC_HINTS+=("${3:-}")
-  [ "$1" = bad ] && ESC_NBAD=$(( ESC_NBAD + 1 ))
-  [ "$1" = warn ] && ESC_NWARN=$(( ESC_NWARN + 1 ))
+# O id dá nome estável ao vector (sudo, suid, cron...), para o resumo poder
+# agrupar resultados sem depender da ordem em que foram apanhados.
+esc_add() { # id nível texto [dica]
+  ESC_IDS+=("$1"); ESC_LEVELS+=("$2"); ESC_TEXT+=("$3"); ESC_HINTS+=("${4:-}")
+  [ "$2" = bad ] && ESC_NBAD=$(( ESC_NBAD + 1 ))
+  [ "$2" = warn ] && ESC_NWARN=$(( ESC_NWARN + 1 ))
   return 0
+}
+
+esc_level_of() { # id -> ok | warn | bad | vazio
+  local i
+  for i in "${!ESC_IDS[@]}"; do
+    [ "${ESC_IDS[$i]}" = "$1" ] && { printf '%s' "${ESC_LEVELS[$i]}"; return 0; }
+  done
+}
+
+esc_text_of() { # id -> texto do resultado
+  local i
+  for i in "${!ESC_IDS[@]}"; do
+    [ "${ESC_IDS[$i]}" = "$1" ] && { printf '%s' "${ESC_TEXT[$i]}"; return 0; }
+  done
 }
 
 esc_list() { # máximo itens... -> nomes curtos, sem repetir
@@ -1967,10 +2044,10 @@ esc_sudo() {
   done
   local who
   who="$(esc_list 3 ${np_users[@]+"${np_users[@]}"})"
-  if [ "$read_any" = 0 ]; then esc_add warn "$(t esc_sudo_unread)" "$(t hint_root)"
-  elif [ "$direct" -gt 0 ]; then esc_add bad "$(t esc_sudo_direct "$n_nopass" "$who")" "$(t hint_sudo)"
-  elif [ "$n_nopass" -gt 0 ]; then esc_add warn "$(t esc_sudo_nopasswd "$n_nopass" "$who")" "$(t hint_sudo)"
-  else esc_add ok "$(t esc_sudo_ok)"; fi
+  if [ "$read_any" = 0 ]; then esc_add sudo warn "$(t esc_sudo_unread)" "$(t hint_root)"
+  elif [ "$direct" -gt 0 ]; then esc_add sudo bad "$(t esc_sudo_direct "$n_nopass" "$who")" "$(t hint_sudo)"
+  elif [ "$n_nopass" -gt 0 ]; then esc_add sudo warn "$(t esc_sudo_nopasswd "$n_nopass" "$who")" "$(t hint_sudo)"
+  else esc_add sudo ok "$(t esc_sudo_ok)"; fi
 }
 
 esc_pkg_owned() { # ficheiro -> 0 se algum gestor de pacotes o conhece
@@ -2012,9 +2089,9 @@ esc_suid() {
     elif ! esc_pkg_owned "$f"; then odd+=("$f"); fi
   done < <(find /bin /sbin /usr/bin /usr/sbin /usr/local/bin /usr/local/sbin \
              -xdev -type f \( -perm -4000 -o -perm -2000 \) 2>/dev/null)
-  if [ "${#bad[@]}" -gt 0 ]; then esc_add bad "$(t esc_suid_bad "$(esc_list 3 "${bad[@]}")")" "$(t hint_suid)"
-  elif [ "${#odd[@]}" -gt 0 ]; then esc_add warn "$(t esc_suid_odd "$(esc_list 3 "${odd[@]}")")" "$(t hint_suid)"
-  else esc_add ok "$(t esc_suid_ok "$total")"; fi
+  if [ "${#bad[@]}" -gt 0 ]; then esc_add suid bad "$(t esc_suid_bad "$(esc_list 3 "${bad[@]}")")" "$(t hint_suid)"
+  elif [ "${#odd[@]}" -gt 0 ]; then esc_add suid warn "$(t esc_suid_odd "$(esc_list 3 "${odd[@]}")")" "$(t hint_suid)"
+  else esc_add suid ok "$(t esc_suid_ok "$total")"; fi
 }
 
 ESC_CRON_HITS=()
@@ -2059,22 +2136,22 @@ esc_cron() {
     done < "$f"
   done
   for p in ${ESC_CRON_HITS[@]+"${ESC_CRON_HITS[@]}"}; do hits+=("$p"); done
-  if [ "${#hits[@]}" -gt 0 ]; then esc_add bad "$(t esc_cron_bad "$(esc_list 3 "${hits[@]}")")" "$(t hint_cron)"
-  else esc_add ok "$(t esc_cron_ok)"; fi
+  if [ "${#hits[@]}" -gt 0 ]; then esc_add cron bad "$(t esc_cron_bad "$(esc_list 3 "${hits[@]}")")" "$(t hint_cron)"
+  else esc_add cron ok "$(t esc_cron_ok)"; fi
 }
 
 esc_caps() {
   local line
   local -a hits=()
-  if ! have getcap; then esc_add warn "$(t esc_caps_nogetc)" "$(t hint_getcap)"; return 0; fi
+  if ! have getcap; then esc_add caps warn "$(t esc_caps_nogetc)" "$(t hint_getcap)"; return 0; fi
   while IFS= read -r line; do
     case "$line" in
       *cap_setuid*|*cap_setgid*|*cap_sys_admin*|*cap_dac_read_search*|*cap_sys_ptrace*|*cap_sys_module*|*cap_bpf*|*cap_setfcap*)
         hits+=("${line%% *}");;
     esac
   done < <(getcap -r /usr/bin /usr/sbin /usr/local/bin /usr/local/sbin /bin /sbin /opt 2>/dev/null)
-  if [ "${#hits[@]}" -gt 0 ]; then esc_add bad "$(t esc_caps_bad "$(esc_list 3 "${hits[@]}")")" "$(t hint_caps)"
-  else esc_add ok "$(t esc_caps_ok)"; fi
+  if [ "${#hits[@]}" -gt 0 ]; then esc_add caps bad "$(t esc_caps_bad "$(esc_list 3 "${hits[@]}")")" "$(t hint_caps)"
+  else esc_add caps ok "$(t esc_caps_ok)"; fi
 }
 
 # Parâmetros de /proc/sys legíveis por qualquer utilizador. São o complemento
@@ -2102,9 +2179,9 @@ esc_sysctl() {
   # um resultado que não foi observado.
   if [ "${#seen[@]}" -eq 0 ]; then return 0; fi
   if [ "${#weak[@]}" -gt 0 ]; then
-    esc_add warn "$(t esc_sys_bad "$(esc_list 5 "${weak[@]}")")" "$(t hint_cmd "$(t hint_sys)")"
+    esc_add sysctl warn "$(t esc_sys_bad "$(esc_list 5 "${weak[@]}")")" "$(t hint_cmd "$(t hint_sys)")"
   else
-    esc_add ok "$(t esc_sys_ok "$(esc_list 5 "${seen[@]}")")"
+    esc_add sysctl ok "$(t esc_sys_ok "$(esc_list 5 "${seen[@]}")")"
   fi
 }
 
@@ -2128,8 +2205,8 @@ esc_procs() {
     seen+="$exe "
     hits+=("$exe")
   done
-  if [ "${#hits[@]}" -gt 0 ]; then esc_add bad "$(t esc_proc_bad "$(esc_list 3 "${hits[@]}")")" "$(t hint_proc)"
-  else esc_add ok "$(t esc_proc_ok)"; fi
+  if [ "${#hits[@]}" -gt 0 ]; then esc_add procs bad "$(t esc_proc_bad "$(esc_list 3 "${hits[@]}")")" "$(t hint_proc)"
+  else esc_add procs ok "$(t esc_proc_ok)"; fi
 }
 
 esc_creds() {
@@ -2165,15 +2242,15 @@ esc_creds() {
   done < <(find /etc /root /home -maxdepth 4 -type f \
              \( -name '*.bak' -o -name '*.old' -o -name '*.orig' -o -name '*~' \) \
              -perm -0004 ! -path '/etc/ssl/*' 2>/dev/null)
-  if [ "${#bad[@]}" -gt 0 ]; then esc_add bad "$(t esc_cred_bad "$(esc_list 3 "${bad[@]}")")" "$(t hint_cred)"
-  else esc_add ok "$(t esc_cred_ok)"; fi
-  if [ "${#bak[@]}" -gt 0 ]; then esc_add warn "$(t esc_cred_bak "$(esc_list 3 "${bak[@]}")")" "$(t hint_cred_bak)"; fi
+  if [ "${#bad[@]}" -gt 0 ]; then esc_add creds bad "$(t esc_cred_bad "$(esc_list 3 "${bad[@]}")")" "$(t hint_cred)"
+  else esc_add creds ok "$(t esc_cred_ok)"; fi
+  if [ "${#bak[@]}" -gt 0 ]; then esc_add creds warn "$(t esc_cred_bak "$(esc_list 3 "${bak[@]}")")" "$(t hint_cred_bak)"; fi
   return 0
 }
 
 esc_audit() {
   esc_reset
-  [ "$(id -u)" -eq 0 ] || esc_add warn "$(t esc_noroot)" "$(t hint_root)"
+  [ "$(id -u)" -eq 0 ] || esc_add partial warn "$(t esc_noroot)" "$(t hint_root)"
   esc_sudo
   esc_suid
   esc_cron
@@ -2181,6 +2258,36 @@ esc_audit() {
   esc_sysctl
   esc_procs
   esc_creds
+  return 0
+}
+
+# Resumo: o que cada vector procura e como está agora, numa linha por vector.
+esc_recap() {
+  local id lvl mark txt name desc out="" n_ok=0 n_warn=0 n_bad=0
+  esc_audit
+  for id in sudo suid cron caps procs creds sysctl; do
+    lvl="$(esc_level_of "$id")"
+    case "$lvl" in
+      ok) mark="✅"; n_ok=$((n_ok + 1)) ;;
+      warn) mark="⚠️"; n_warn=$((n_warn + 1)) ;;
+      bad) mark="❌"; n_bad=$((n_bad + 1)) ;;
+      *) mark="·" ;;
+    esac
+    name="$(t "v_$id")"; desc="$(t "v_${id}_d")"
+    # separador fixo: %-Ns conta bytes e desalinha com acentos
+    out+="$mark $name · $desc"$'\n'
+    txt="$(esc_text_of "$id")"
+    [ -n "$txt" ] && out+="   $txt"$'\n'
+  done
+  out+=$'\n'"$(printf '✅ %s   ⚠️ %s   ❌ %s' "$n_ok" "$n_warn" "$n_bad")"$'\n'
+  [ "$(id -u)" -eq 0 ] || out+="$(t v_footer)"$'\n'
+  if [ "$UI" = "text" ]; then
+    printf '\n'
+    ui_rule "$(t v_title)"
+    printf '%s\n' "$out"
+  else
+    ui_textbox "$(t v_title)" "$out"
+  fi
   return 0
 }
 
@@ -2923,6 +3030,7 @@ mon_run() {
 main_menu() {
   ui_menu "$(t menu_title)" "$(t menu_text "$ADMIN_USER" "$DROPIN")"$'\n\n'"$(t menu_monitor)" \
     "status|$(t m_status)|$(t m_status_d)" \
+    "vectors|$(t m_vectors)|$(t m_vectors_d)" \
     "all|$(t m_all)|$(t m_all_d)" \
     "backup|$(t m_backup)|$(t m_backup_d)" \
     "port|$(t m_port)|$(t m_port_d)" \
@@ -2944,6 +3052,7 @@ main_loop() {
     c="$(main_menu)" || { printf '\n'; return 0; }
     case "$c" in
       status) status_mode || true;;
+      vectors) esc_recap || true;;
       all) apply_all || true;;
       backup) step_backup || true;;
       port) step_port || true;;
@@ -2955,7 +3064,7 @@ main_loop() {
       upd) updates_menu;;
       extras) extras_menu;;
       undo) undo_all || true;;
-      lang) if [ "$UI_LANG" = "pt" ]; then UI_LANG="en"; else UI_LANG="pt"; fi;;
+      lang) case "$UI_LANG" in en) UI_LANG="pt";; pt) UI_LANG="fr";; fr) UI_LANG="es";; *) UI_LANG="en";; esac;;
       "" ) ;;
       *) return 0;;
     esac
@@ -2969,17 +3078,18 @@ usage() {
   cat <<EOF
 $PROG $VERSION — $AUTHOR
 
-  sudo $SELF_CMD                    Menu interativo (PT; muda para EN com L)
-  sudo $SELF_CMD --status           Relatório só de leitura, para cron/CI
-  $SELF_CMD --monitor               Dashboard ao vivo (CPU, memória, disco, rede)
+  sudo $SELF_CMD                    Interactive menu (--lang pt|fr|es)
+  sudo $SELF_CMD --status           Read-only status report (cron/CI)
+  $SELF_CMD --vectors               Escalation vectors recap
+  $SELF_CMD --monitor               Live dashboard (CPU, memory, disk, network)
   $SELF_CMD --monitor --interval 1
-  $SELF_CMD --dry-run               Simulação: não altera o sistema
+  $SELF_CMD --dry-run               Simulation: changes nothing
   $SELF_CMD --dry-run --sim-distro almalinux
-                             Finge ser outra distro (ubuntu, debian,
-                             rhel, centos, almalinux, rocky, fedora...)
-  $SELF_CMD --lang en               Arranca em inglês
-  $SELF_CMD --version               Versão
-  $SELF_CMD --help                  Esta ajuda
+                                    Pretend to be another distro (ubuntu, debian,
+                                    rhel, centos, almalinux, rocky, fedora...)
+  $SELF_CMD --lang en|pt|fr|es      Start in that language
+  $SELF_CMD --version               Version
+  $SELF_CMD --help                  This help
 EOF
 }
 
@@ -3030,6 +3140,7 @@ log_init() {
 }
 
 parse_args() {
+  VECTORS_ONLY="${VECTORS_ONLY:-false}"
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --dry-run) DRY_RUN=true;;
@@ -3038,9 +3149,12 @@ parse_args() {
       --interval) shift; MON_INTERVAL="${1:-2}";;
       --sim-distro|--sim) shift; SIM_DISTRO="$(printf '%s' "${1:-}" | tr 'A-Z' 'a-z')";;
       --sim-distro=*|--sim=*) SIM_DISTRO="$(printf '%s' "${1#*=}" | tr 'A-Z' 'a-z')";;
-      --lang) shift; UI_LANG="${1:-pt}";;
+      --vectors) VECTORS_ONLY=true;;
+      --lang) shift; UI_LANG="${1:-en}";;
       --lang=*) UI_LANG="${1#*=}";;
       --pt|--portugues) UI_LANG="pt";;
+      --fr|--francais|--français) UI_LANG="fr";;
+      --es|--espanol|--espanhol|--español) UI_LANG="es";;
       --en|--english) UI_LANG="en";;
       -v|--verbose) VERBOSE=1;;
       --version) printf '%s %s\n' "$PROG" "$VERSION"; exit 0;;
@@ -3049,7 +3163,7 @@ parse_args() {
     esac
     shift
   done
-  case "$UI_LANG" in pt|en) ;; *) UI_LANG="pt";; esac
+  case "$UI_LANG" in en|pt|fr|es) ;; *) UI_LANG="en";; esac
   if [ -n "$SIM_DISTRO" ] && ! $DRY_RUN; then
     printf 'Opção --sim-distro só funciona com --dry-run / --sim-distro requires --dry-run\n' >&2
     exit 2
@@ -3068,6 +3182,12 @@ main() {
   detect_tools
   ADMIN_USER="$(detect_admin_user)"
   log "início: $PROG $VERSION (lang=$UI_LANG dry=$DRY_RUN user=$ADMIN_USER)"
+
+  if $VECTORS_ONLY; then
+    UI="text"
+    esc_recap
+    exit 0
+  fi
 
   if $STATUS_ONLY; then
     UI="text"

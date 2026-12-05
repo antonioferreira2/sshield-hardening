@@ -57,14 +57,17 @@ Para desinstalar: `sudo rm -f /usr/local/bin/sshield` (ou `rm -f ~/.local/bin/ss
 ### Uso
 
 ```bash
-sudo ./sshield.sh              # menu interativo (português; opção 12 muda para inglês)
+sudo ./sshield.sh              # menu interativo (inglês por omissão; opção 14 muda de idioma)
 sudo ./sshield.sh --dry-run    # simulação: mostra tudo, não altera nada
 ./sshield.sh --dry-run --sim-distro almalinux  # simula a família RHEL (dnf/firewalld/SELinux) em qualquer máquina
 sudo ./sshield.sh --status     # relatório de estado, sem alterações (sem root corre, mas sai com 3: não verifica tudo)
-sudo ./sshield.sh --lang en    # arrancar em inglês
+sudo ./sshield.sh --vectors    # resumo dos seis vectores de escalada, com o estado de cada um
+sudo ./sshield.sh --lang pt    # arrancar em português (en|pt|fr|es; inglês por omissão)
 sudo ./sshield.sh --version
 sudo ./sshield.sh --help
 ```
+
+A interface é em **inglês por omissão**, com `pt`, `fr` e `es` selecionáveis (`--lang` ou a opção 14 do menu, que roda en → pt → fr → es). O resumo de vectores está traduzido nas quatro línguas e o resto do programa em inglês e português; em `fr` e `es`, o que ainda não tem tradução aparece em inglês.
 
 ### Monitor ao vivo
 
@@ -177,14 +180,17 @@ To uninstall: `sudo rm -f /usr/local/bin/sshield` (or `rm -f ~/.local/bin/sshiel
 ### Usage
 
 ```bash
-sudo ./sshield.sh              # interactive menu (Portuguese; option 12 switches to English)
+sudo ./sshield.sh              # interactive menu (English by default; option 14 switches language)
 sudo ./sshield.sh --dry-run    # simulation: shows everything, changes nothing
 ./sshield.sh --dry-run --sim-distro almalinux  # simulate the RHEL family (dnf/firewalld/SELinux) anywhere
 sudo ./sshield.sh --status     # status report only (works without root, but exits 3: it cannot check everything)
-sudo ./sshield.sh --lang en    # start in English
+sudo ./sshield.sh --vectors    # recap of the six escalation vectors, with each one's state
+sudo ./sshield.sh --lang pt    # start in Portuguese (en|pt|fr|es; English by default)
 sudo ./sshield.sh --version
 sudo ./sshield.sh --help
 ```
+
+The interface is **English by default**, with `pt`, `fr` and `es` selectable (`--lang` or option 14 in the menu, which cycles en → pt → fr → es). The vectors recap is translated into all four languages and the rest of the program into English and Portuguese; in `fr` and `es`, anything not yet translated falls back to English.
 
 ### Live monitor
 
