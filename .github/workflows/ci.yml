@@ -1,8 +1,10 @@
 name: CI
 
 # Lint and the full self-test on every push/PR: bash -n, shellcheck and
-# sshield_selftest.sh inside throwaway Ubuntu 22.04 (ssh.service) and
-# 24.04 (ssh.socket) systemd containers. Nothing runs against a real server.
+# sshield_selftest.sh inside throwaway systemd containers — Ubuntu 22.04
+# (ssh.service), Ubuntu 24.04 (ssh.socket) and Rocky 9 (dnf, firewalld and
+# SELinux tooling, instead of the --sim-distro shortcut). Nothing runs against
+# a real server.
 
 on:
   push:
@@ -53,4 +55,23 @@ jobs:
         with:
           name: selftest-ubuntu-${{ matrix.ubuntu }}
           path: ci-logs/${{ matrix.ubuntu }}/
+          if-no-files-found: warn
+
+  selftest-rhel:
+    name: selftest Rocky 9 (dnf/firewalld)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      # dnf, firewalld e ferramentas SELinux a sério, sem --sim-distro
+      - name: Selftest em contentor Rocky 9
+        run: bash .github/scripts/run-selftest-in-container.sh rocky9
+
+      - name: Guardar logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: selftest-rocky-9
+          path: ci-logs/rocky9/
           if-no-files-found: warn

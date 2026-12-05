@@ -2,10 +2,11 @@
 # =============================================================================
 #  Runs sshield_selftest.sh inside a throwaway systemd container.
 #
-#  Usage:  bash .github/scripts/run-selftest-in-container.sh 22.04|24.04
+#  Usage:  bash .github/scripts/run-selftest-in-container.sh 22.04|24.04|rocky9
 #
-#  22.04 → ssh.service enabled (classic service, as on a stock server)
-#  24.04 → ssh.socket enabled (socket activation: `Port` is ignored by the unit)
+#  22.04  → ssh.service enabled (classic service, as on a stock server)
+#  24.04  → ssh.socket enabled (socket activation: `Port` is ignored by the unit)
+#  rocky9 → RHEL family: dnf, firewalld and SELinux tooling for real
 #
 #  Everything happens inside the container: the host SSH is never touched and
 #  the repository is mounted read-only at /opt/sshield-src.
@@ -13,9 +14,10 @@
 # =============================================================================
 set -uo pipefail
 
-VER="${1:?uso: $0 22.04|24.04}"
+VER="${1:?uso: $0 22.04|24.04|rocky9}"
 case "$VER" in
-  22.04|24.04) ;;
+  22.04|24.04) FAMILY="ubuntu" ;;
+  rocky9)      FAMILY="rhel" ;;
   *) echo "versão não suportada: $VER" >&2; exit 2 ;;
 esac
 
@@ -30,20 +32,32 @@ trap cleanup EXIT
 
 # --- imagem com systemd ------------------------------------------------------
 IMG=""
-for cand in "jrei/systemd-ubuntu:$VER" "geerlingguy/docker-ubuntu${VER//./}-ansible:latest"; do
+if [ "$FAMILY" = rhel ]; then
+  CANDIDATES=("geerlingguy/docker-rockylinux9-ansible:latest" "rockylinux:9")
+else
+  CANDIDATES=("jrei/systemd-ubuntu:$VER" "geerlingguy/docker-ubuntu${VER//./}-ansible:latest")
+fi
+for cand in "${CANDIDATES[@]}"; do
   echo "a puxar $cand"
   if docker pull -q "$cand" >/dev/null 2>&1; then IMG="$cand"; break; fi
 done
 if [ -z "$IMG" ]; then
-  echo "ERRO: nenhuma imagem systemd para Ubuntu $VER" >&2
+  echo "ERRO: nenhuma imagem systemd para $VER" >&2
   exit 1
 fi
 echo "imagem: $IMG"
 
+# As imagens oficiais (rockylinux:9) não arrancam com o systemd por omissão.
+RUN_CMD=()
+case "$IMG" in
+  *geerlingguy*) ;;
+  *) [ "$FAMILY" = rhel ] && RUN_CMD=(/usr/sbin/init) ;;
+esac
+
 docker run -d --name "$NAME" --privileged --cgroupns=host \
   -v /sys/fs/cgroup:/sys/fs/cgroup:rw \
   -v "$REPO:/opt/sshield-src:ro" \
-  "$IMG" >/dev/null || { echo "ERRO: docker run falhou" >&2; exit 1; }
+  "$IMG" ${RUN_CMD[@]+"${RUN_CMD[@]}"} >/dev/null || { echo "ERRO: docker run falhou" >&2; exit 1; }
 
 # --- esperar pelo systemd ----------------------------------------------------
 state=""
@@ -60,12 +74,27 @@ fi
 echo "systemd: $state"
 
 # --- preparar o sshd dentro do contentor -------------------------------------
-if ! docker exec -i "$NAME" bash -euo pipefail -s -- "$VER" < "$HERE/container-setup.sh"; then
+SETUP="container-setup.sh"
+[ "$FAMILY" = rhel ] && SETUP="container-setup-rhel.sh"
+if ! docker exec -i "$NAME" bash -euo pipefail -s -- "$VER" < "$HERE/$SETUP"; then
   echo "ERRO: preparação do contentor falhou" >&2
   exit 1
 fi
 
-if [ "$VER" = "24.04" ]; then
+if [ "$FAMILY" = rhel ]; then
+  svc="$(docker exec "$NAME" systemctl is-active sshd 2>/dev/null || true)"
+  if [ "$svc" != active ]; then
+    echo "ERRO: sshd.service não está ativo (estado: ${svc:-sem resposta})" >&2
+    exit 1
+  fi
+  fw="$(docker exec "$NAME" firewall-cmd --state 2>/dev/null || true)"
+  if [ "$fw" != running ]; then
+    echo "ERRO: firewalld não está a correr (estado: ${fw:-sem resposta})" >&2
+    docker exec "$NAME" systemctl status firewalld --no-pager 2>&1 | tail -30 >&2 || true
+    exit 1
+  fi
+  echo "modo: sshd.service ativo, firewalld $fw, SELinux $(docker exec "$NAME" getenforce 2>/dev/null || echo ausente)"
+elif [ "$VER" = "24.04" ]; then
   sock="$(docker exec "$NAME" systemctl is-active ssh.socket 2>/dev/null || true)"
   if [ "$sock" != active ]; then
     echo "ERRO: ssh.socket não está ativo (modo socket é o objectivo deste job)" >&2

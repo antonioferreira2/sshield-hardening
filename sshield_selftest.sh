@@ -83,6 +83,35 @@ ufw_has()      { grep -qE "(^|[^0-9])$1/tcp" <<< "$(ufw status 2>/dev/null)"; }
 socket_mode()  { systemctl is-active --quiet ssh.socket 2>/dev/null; }
 sshd_ok()      { sshd -t 2>/dev/null; }
 
+# Firewall: UFW no Debian/Ubuntu, firewalld na família RHEL. As mesmas
+# verificações servem para os dois, para o teste correr nas duas famílias.
+firewalld_on() { command -v firewall-cmd >/dev/null 2>&1 && firewall-cmd --state >/dev/null 2>&1; }
+fw_on()        { firewalld_on || ufw_active; }
+fw_name()      { if firewalld_on; then printf 'firewalld'; elif ufw_active; then printf 'ufw'; else printf 'nenhum'; fi; }
+fw_has() { # porta
+  local p="$1"
+  if firewalld_on; then
+    firewall-cmd --quiet --query-port="$p/tcp" 2>/dev/null && return 0
+    firewall-cmd --quiet --permanent --query-port="$p/tcp" 2>/dev/null && return 0
+    firewall-cmd --permanent --list-rich-rules 2>/dev/null | grep -qE "port port=$p .*limit value=6/m" && return 0
+    [ "$p" = "22" ] && firewall-cmd --quiet --query-service=ssh 2>/dev/null && return 0
+    return 1
+  fi
+  ufw_has "$p"
+}
+fw_limited() { # porta — regra com limite (rich rule no firewalld, limit no UFW)
+  if firewalld_on; then
+    firewall-cmd --permanent --list-rich-rules 2>/dev/null | grep -qE "port port=$1 .*limit value=6/m"
+  else
+    grep -qE "(^|[^0-9])$1/tcp[[:space:]].*LIMIT" <<< "$(ufw status 2>/dev/null)"
+  fi
+}
+# O serviço chama-se ssh no Ubuntu/Debian e sshd na família RHEL.
+service_reload() {
+  systemctl reload ssh 2>/dev/null || systemctl reload sshd 2>/dev/null \
+    || systemctl restart ssh 2>/dev/null || systemctl restart sshd 2>/dev/null || true
+}
+
 # Posição de uma opção no menu principal, lida do próprio sshield.sh: a lista
 # muda quando entram passos novos, por isso nada de números à mão.
 menu_index() { # <chave>  ex.: undo, port, close22
@@ -126,9 +155,14 @@ h1 "Pré-voo (nada é alterado)"
 . /etc/os-release 2>/dev/null || true
 note "sistema: ${PRETTY_NAME:-desconhecido} / kernel $(uname -r)"
 case "${ID:-} ${ID_LIKE:-}" in
-  *ubuntu*|*debian*) ok "distro suportada pelo SSHield" ;;
-  *) die "distro não suportada (${ID:-?}); o script recusa por desenho" ;;
+  *ubuntu*|*debian*) SELFTEST_FAMILY=debian ;;
+  *rhel*|*fedora*|*centos*|*rocky*|*almalinux*|*oracle*) SELFTEST_FAMILY=rhel ;;
+  *) SELFTEST_FAMILY=unknown ;;
 esac
+if [ "$SELFTEST_FAMILY" = unknown ]; then
+  die "distro não suportada (${ID:-?}); o script recusa por desenho"
+fi
+ok "distro suportada pelo SSHield (família $SELFTEST_FAMILY)"
 bash -n "$SSHIELD" && ok "bash -n sem erros de sintaxe" || die "sshield.sh tem erro de sintaxe"
 if sshd_ok; then ok "sshd -t passa antes de mexer (base sã)" ; else die "sshd -t já falha antes do teste; corrige isso primeiro"; fi
 note "sessão actual: ${SSH_CONNECTION:-?}   (abre uma segunda sessão antes de continuar)"
@@ -139,8 +173,11 @@ DROPIN_PRE_EXISTED=no
 case " $DROPINS_PRE " in *" 99-hardening.conf "*) DROPIN_PRE_EXISTED=yes ;; esac
 PORT_PRE="$(eff Port)"; PORT_PRE="${PORT_PRE:-22}"
 SOCKET_PRE=no;  [ -f "$SOCKET_CONF" ] && SOCKET_PRE=yes
-UFW_PRE=no;     ufw_active && UFW_PRE=yes
-RULE2222_PRE=no; ufw_has "$SSH_PORT" && RULE2222_PRE=yes
+FW_PRE=no;      fw_on && FW_PRE=yes
+FW_NAME="$(fw_name)"
+RULE2222_PRE=no; fw_has "$SSH_PORT" && RULE2222_PRE=yes
+SELINUX_PRE=Absent
+command -v getenforce >/dev/null 2>&1 && SELINUX_PRE="$(getenforce 2>/dev/null || echo Absent)"
 M_BACKUP="$(menu_or_die backup)"
 M_PORT="$(menu_or_die port)"
 M_ROOT="$(menu_or_die root)"
@@ -153,7 +190,7 @@ LATEST_PRE=absent
 [ -f "$BACKUP_DIR/latest" ] && LATEST_PRE="$(cat "$BACKUP_DIR/latest" 2>/dev/null)"
 
 # Fim do pré-voo: estado registado. A partir daqui há alterações reais.
-note "porta SSH actual: $PORT_PRE | UFW activo: $UFW_PRE | ssh.socket: $([ "$(systemctl is-active ssh.socket 2>/dev/null)" = active ] && echo sim || echo nao)"
+note "porta SSH actual: $PORT_PRE | firewall: $FW_NAME (activo: $FW_PRE) | SELinux: $SELINUX_PRE | ssh.socket: $([ "$(systemctl is-active ssh.socket 2>/dev/null)" = active ] && echo sim || echo nao)"
 printf '\n'
 printf 'Isto vai alterar sem pedir mais nada: %s, %s, %s e o firewall.\n' \
   "$DROPIN" "$BACKUP_DIR" "$SOCKET_CONF"
@@ -161,8 +198,8 @@ printf 'Escreve TESTAR para continuar (qualquer outra coisa aborta): '
 read -r ANSWER || die "sem resposta"
 [ "$ANSWER" = "TESTAR" ] || { printf 'abortado a pedido.\n'; exit 0; }
 h1 "Estado inicial"
-{ printf 'cfgfhash=%s\ndropins=%s\nporta=%s\nsocket=%s\nufw=%s\nregra2222=%s\n' \
-    "$CFG_HASH_PRE" "$DROPINS_PRE" "$PORT_PRE" "$SOCKET_PRE" "$UFW_PRE" "$RULE2222_PRE"; } >> "$LOG"
+{ printf 'cfgfhash=%s\ndropins=%s\nporta=%s\nsocket=%s\nfirewall=%s:%s\nregra2222=%s\nselinux=%s\n' \
+    "$CFG_HASH_PRE" "$DROPINS_PRE" "$PORT_PRE" "$SOCKET_PRE" "$FW_NAME" "$FW_PRE" "$RULE2222_PRE" "$SELINUX_PRE"; } >> "$LOG"
 
 # ------------------------------------------- 1. caminhos só de leitura --------
 h1 "1. Caminhos só de leitura (--version, --help, --status)"
@@ -278,11 +315,23 @@ banner_ok "$SSH_PORT" && ok "banner SSH em $SSH_PORT (ligação real aceite)" ||
 nested="$(find "$BACKUP_DIR" -type d -path '*/sshd_config.d/sshd_config.d' 2>/dev/null)"
 [ -z "$nested" ] && ok "nenhum snapshot com sshd_config.d aninhado" \
   || bad "snapshot com sshd_config.d aninhado: $(printf '%s' "$nested" | tr '\n' ' ')"
-if [ "$UFW_PRE" = yes ]; then
-  ufw_has "$SSH_PORT" && ok "UFW tem regra para $SSH_PORT/tcp" || bad "UFW sem regra para $SSH_PORT/tcp"
+if [ "$FW_PRE" = yes ]; then
+  fw_has "$SSH_PORT" && ok "$FW_NAME tem regra para $SSH_PORT/tcp" || bad "$FW_NAME sem regra para $SSH_PORT/tcp"
 else
-  note "UFW inactivo neste servidor — regra de firewall não testada"
+  note "firewall inactivo neste servidor ($FW_NAME) — regra não testada"
 fi
+# SELinux: a porta tem de estar etiquetada, senão o sshd não arranca nela em Enforcing.
+case "$SELINUX_PRE" in
+  Enforcing|Permissive)
+    if semanage port -l 2>/dev/null | awk -v p="$SSH_PORT" '
+         $1 == "ssh_port_t" { n = split($3, a, ","); for (i = 1; i <= n; i++) if (a[i] == p) f = 1 }
+         END { exit !f }'; then
+      ok "SELinux: $SSH_PORT/tcp etiquetada como ssh_port_t"
+    else
+      bad "SELinux: $SSH_PORT/tcp sem etiqueta ssh_port_t"
+    fi;;
+  *) note "SELinux $SELINUX_PRE: etiquetagem de porta não aplicável neste sistema" ;;
+esac
 if socket_mode; then
   grep -qE "^ListenStream=$SSH_PORT" "$SOCKET_CONF" 2>/dev/null \
     && ok "override do ssh.socket aponta para $SSH_PORT" || bad "ssh.socket activo mas override ausente/errado"
@@ -301,8 +350,12 @@ h1 "5. Validar (menu $M_VALIDATE)"
 drive "$M_VALIDATE" "s" >/dev/null
 sshd_ok && ok "sshd -t válido após validar" || bad "sshd -t falhou após validar"
 listening "$SSH_PORT" && ok "SSH continua em $SSH_PORT após o reload" || bad "SSH deixou de escutar em $SSH_PORT"
-if [ "$UFW_PRE" = yes ]; then
-  ufw_has "$SSH_PORT" && ok "regra de firewall para $SSH_PORT mantida" || bad "perdeu-se a regra de $SSH_PORT"
+if [ "$FW_PRE" = yes ]; then
+  fw_has "$SSH_PORT" && ok "regra de firewall para $SSH_PORT mantida" || bad "perdeu-se a regra de $SSH_PORT"
+  if firewalld_on; then
+    fw_limited "$SSH_PORT" && ok "firewalld: rich rule com limite de 6/min presente" \
+      || bad "firewalld: falta a rich rule com limite para $SSH_PORT"
+  fi
 fi
 
 # ------------------------------------- 6. root e chaves (menus 5 e 6) ---------
@@ -326,9 +379,9 @@ if $WITH_CLOSE22; then
   drive "$M_CLOSE22" "$SSH_PORT" "s" "s" >/dev/null
   listening "$PORT_PRE" && bad "porta $PORT_PRE continua aberta" || ok "porta $PORT_PRE fechada"
   listening "$SSH_PORT" && ok "SSH continua em $SSH_PORT" || bad "fechar $PORT_PRE derrubou também $SSH_PORT"
-  if [ "$UFW_PRE" = yes ]; then
-    ufw_has "$PORT_PRE" && warn "UFW mantém regra para $PORT_PRE (ver secção de limpeza)" || ok "UFW já não tem regra para $PORT_PRE"
-    warn "regras de $PORT_PRE apagadas pelo SSHield não são repostas automaticamente; se precisares: ufw allow $PORT_PRE/tcp"
+  if [ "$FW_PRE" = yes ]; then
+    fw_has "$PORT_PRE" && warn "$FW_NAME mantém regra para $PORT_PRE (ver secção de limpeza)" || ok "$FW_NAME já não tem regra para $PORT_PRE"
+    warn "regras de $PORT_PRE apagadas pelo SSHield não são repostas automaticamente; repõe à mão se precisares"
   fi
 else
   h1 "7. Fechar porta $PORT_PRE (menu $M_CLOSE22) — ignorado"
@@ -358,22 +411,28 @@ h1 "9. Limpeza (o que o teste criou e o desfazer não removeu)"
 if [ -f "$DROPIN" ] && [ "$DROPIN_PRE_EXISTED" = no ]; then
   rm -f "$DROPIN"
   systemctl daemon-reload 2>/dev/null || true
-  systemctl reload ssh 2>/dev/null || systemctl restart ssh 2>/dev/null || true
+  service_reload
   ok "drop-in criado pelo teste removido (não existia antes)"
 fi
-if [ "$UFW_PRE" = yes ] && [ "$RULE2222_PRE" = no ] && ufw_has "$SSH_PORT"; then
-  ufw --force delete allow "$SSH_PORT/tcp" >/dev/null 2>&1 || true
-  if ufw_has "$SSH_PORT"; then   # o passo "validar" cria uma regra do tipo limit
-    ufw --force delete limit "$SSH_PORT/tcp" >/dev/null 2>&1 || true
-  fi
-  if ufw_has "$SSH_PORT"; then
-    warn "não consegui remover a regra $SSH_PORT/tcp; remove à mão: ufw delete allow $SSH_PORT/tcp"
+if [ "$FW_PRE" = yes ] && [ "$RULE2222_PRE" = no ] && fw_has "$SSH_PORT"; then
+  if firewalld_on; then
+    firewall-cmd --permanent --remove-port="$SSH_PORT/tcp" >/dev/null 2>&1 || true
+    firewall-cmd --permanent --remove-rich-rule="rule family=ipv4 port port=$SSH_PORT protocol=tcp limit value=6/m accept" >/dev/null 2>&1 || true
+    firewall-cmd --reload >/dev/null 2>&1 || true
   else
-    ok "regra $SSH_PORT/tcp removida do UFW (o desfazer não a remove)"
+    ufw --force delete allow "$SSH_PORT/tcp" >/dev/null 2>&1 || true
+    if ufw_has "$SSH_PORT"; then   # o passo "validar" cria uma regra do tipo limit
+      ufw --force delete limit "$SSH_PORT/tcp" >/dev/null 2>&1 || true
+    fi
+  fi
+  if fw_has "$SSH_PORT"; then
+    warn "não consegui remover a regra $SSH_PORT/tcp; remove à mão ($FW_NAME)"
+  else
+    ok "regra $SSH_PORT/tcp removida do $FW_NAME (o desfazer não a remove)"
   fi
 fi
-if [ "$UFW_PRE" = no ] && ufw_active; then
-  warn "o UFW ficou activo e não estava no início; decide tu se o mantém"
+if [ "$FW_PRE" = no ] && fw_on; then
+  warn "o firewall ($(fw_name)) ficou activo e não estava no início; decide tu se o mantém"
 fi
 if [ "$LATEST_PRE" = absent ]; then
   rm -f "$BACKUP_DIR/latest"
@@ -383,6 +442,22 @@ fi
 note "os snapshots criados por este teste ficam em $BACKUP_DIR (podes apagá-los quando quiseres)"
 sshd_ok && ok "sshd -t válido no fim" || bad "sshd -t inválido no fim — usa o bloco de recuperação abaixo"
 listening "$PORT_PRE" && ok "estado final: SSH em $PORT_PRE" || bad "estado final: SSH não está em $PORT_PRE"
+
+# ------------------------------------ dnf real (família RHEL) ----------------
+if [ "$SELFTEST_FAMILY" = rhel ]; then
+  h1 "dnf real: pkg_refresh (makecache)"
+  DNF_TMP="$(mktemp -d)"
+  {
+    printf 'DRY_RUN=false\nVERBOSE=0\nLOGFILE=%s/dnf.log\nPKG=dnf\n' "$DNF_TMP"
+    sed -n '/^log()/,/^}/p; /^sys()/,/^}/p; /^sys_sh()/,/^}/p; /^pkg_refresh()/,/^}/p' "$SSHIELD"
+  } > "$DNF_TMP/lib.sh"
+  if ( . "$DNF_TMP/lib.sh"; pkg_refresh ); then
+    ok "pkg_refresh correu 'dnf -q makecache' contra os repositórios reais"
+  else
+    bad "pkg_refresh falhou com dnf"
+  fi
+  rm -rf "$DNF_TMP"
+fi
 
 # ------------------------------------ undo dnf (sem pacotes) -----------------
 h1 "Undo dnf: history undo com id"
