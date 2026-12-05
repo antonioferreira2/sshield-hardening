@@ -1,0 +1,302 @@
+#!/usr/bin/env bash
+# =============================================================================
+#  SSHield — teste guiado num servidor Linux real (com verificação e desfazer)
+#
+#  O que faz, por esta ordem:
+#    1. pré-voo: root, distro suportada, sshd válido  (não altera nada)
+#    2. caminhos só de leitura: --version, --help, --status, --dry-run
+#    3. menu 3  Backup             → confirma snapshot + drop-in criado
+#    4. menu 4  Porta 2222         → confirma sshd -t, escuta em 2222, UFW
+#    5. menu 7  Validar            → confirma reload e regra de firewall
+#    6. menu 5  Root / menu 6  Chaves → só com --with-lockdown (desliga a
+#       autenticação por password; por omissão fica de fora para não arriscar
+#       fechar-te fora do servidor)
+#    7. menu 9  Fechar 22          → só com --with-close22
+#    8. menu 11 Desfazer           → confirma reposição byte a byte
+#    9. limpeza: remove o que o teste criou e volta ao estado inicial
+#
+#  Uso:   sudo bash sshield_selftest.sh
+#         sudo bash sshield_selftest.sh --with-close22 --with-lockdown
+#
+#  Antes de começar: abre uma SEGUNDA sessão SSH (ou a consola do fornecedor)
+#  e deixa-a aberta. Esta sessão não cai ao mudar de porta, mas se algo correr
+#  mal é por essa segunda que recuperas.
+# =============================================================================
+set -uo pipefail
+
+HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+SSHIELD="$HERE/sshield.sh"
+SSH_PORT=2222
+SSHD_CONFIG=/etc/ssh/sshd_config
+DROPIN_DIR=/etc/ssh/sshd_config.d
+DROPIN="$DROPIN_DIR/99-hardening.conf"
+SOCKET_CONF=/etc/systemd/system/ssh.socket.d/99-sshield.conf
+BACKUP_DIR=/var/backups/sshield
+TS="$(date '+%Y%m%d-%H%M%S')"
+WORK="/root/sshield-selftest-$TS"
+LOG="$WORK/transcript.log"
+
+WITH_CLOSE22=false
+WITH_LOCKDOWN=false
+for arg in "$@"; do
+  case "$arg" in
+    --with-close22)  WITH_CLOSE22=true ;;
+    --with-lockdown) WITH_LOCKDOWN=true ;;
+    -h|--help) sed -n '2,26p' "${BASH_SOURCE[0]}"; exit 0 ;;
+    *) printf 'opção desconhecida: %s\n' "$arg" >&2; exit 2 ;;
+  esac
+done
+
+PASS=0; FAIL=0
+if [ -t 1 ]; then C_OK=$'\033[32m'; C_NO=$'\033[31m'; C_W=$'\033[33m'; C_0=$'\033[0m'; else C_OK=""; C_NO=""; C_W=""; C_0=""; fi
+
+h1()    { printf '\n\033[1m== %s ==\033[0m\n' "$*" | tee -a "$LOG"; }
+ok()    { PASS=$((PASS + 1)); printf '  %s✓%s %s\n' "$C_OK" "$C_0" "$1" | tee -a "$LOG"; }
+bad()   { FAIL=$((FAIL + 1)); printf '  %s✗%s %s\n' "$C_NO" "$C_0" "$1" | tee -a "$LOG"; }
+warn()  { printf '  %s!%s %s\n' "$C_W" "$C_0" "$1" | tee -a "$LOG"; }
+note()  { printf '    %s\n' "$1" | tee -a "$LOG"; }
+
+rescue_hint() {
+  {
+    printf '\n--- Se o SSH não voltar, corre isto numa consola do fornecedor: ---\n'
+    printf 'BK=$(ls -1d %s/2* 2>/dev/null | head -1)\n' "$BACKUP_DIR"
+    printf 'cp -a "$BK/sshd_config" %s\n' "$SSHD_CONFIG"
+    printf 'rm -f %s %s\n' "$DROPIN" "$SOCKET_CONF"
+    printf 'systemctl daemon-reload\n'
+    printf 'systemctl reload ssh 2>/dev/null || systemctl restart ssh\n'
+    printf 'ss -ltn | grep -E ":22|:2222"\n'
+    printf '%s\n' '------------------------------------------------------------------'
+  } | tee -a "$LOG"
+}
+
+die() { printf '\n%sABORTADO:%s %s\n' "$C_NO" "$C_0" "$*" | tee -a "$LOG"; rescue_hint; exit 1; }
+
+# ---------------------------------------------------------------- utilidades --
+eff()          { sshd -T 2>/dev/null | awk -v k="$1" 'tolower($1) == tolower(k) { print $2; exit }'; }
+hash_cfg()     { sha256sum "$SSHD_CONFIG" 2>/dev/null | awk '{ print $1 }'; }
+dropins()      { ls -1 "$DROPIN_DIR" 2>/dev/null | tr '\n' ' '; }
+listening()    { ss -ltn 2>/dev/null | awk '{ print $4 }' | grep -qE "[:.]$1\$"; }
+banner_ok()    { local p="$1" out; out="$(timeout 6 bash -c "exec 3<>/dev/tcp/127.0.0.1/$p && head -c 4 <&3" 2>/dev/null)"; [ "$out" = "SSH-" ]; }
+ufw_active()   { ufw status 2>/dev/null | head -1 | grep -qi 'status: active'; }
+ufw_has()      { ufw status 2>/dev/null | grep -qE "(^|[^0-9])$1/tcp"; }
+socket_mode()  { systemctl is-active --quiet ssh.socket 2>/dev/null; }
+sshd_ok()      { sshd -t 2>/dev/null; }
+
+# Conduz uma opção do menu: drive <opção> [respostas dos prompts, por ordem]
+# Quando o stdin não é um tty, o pause() dos msgbox devolve logo — só as
+# confirmações (sim/não, onde '' vale sim) e os ui_input consomem linhas.
+# No menu, texto não numérico é ignorado e 0 sai, logo respostas a mais são inofensivas.
+drive() {
+  local num="$1"; shift
+  { printf '%s\n' "$num"
+    [ "$#" -eq 0 ] || printf '%s\n' "$@"
+    printf '0\n0\n'
+  } | "$SSHIELD" --lang pt 2>&1 | tee -a "$LOG"
+  return 0
+}
+
+# ---------------------------------------------------------------- pré-voo -----
+mkdir -p "$WORK" || exit 1
+: > "$LOG"
+printf 'SSHield selftest %s\ntranscript: %s\n' "$TS" "$LOG" >> "$LOG"
+
+[ "$(id -u)" -eq 0 ] || die "corre como root:  sudo bash $(basename "${BASH_SOURCE[0]}")"
+[ -t 0 ] || die "corre num terminal interactivo (há confirmações para dar)"
+[ -f "$SSHIELD" ] || die "não encontro $SSHIELD (o teste tem de estar na mesma pasta do sshield.sh)"
+
+h1 "Pré-voo (nada é alterado)"
+# shellcheck disable=SC1091
+. /etc/os-release 2>/dev/null || true
+note "sistema: ${PRETTY_NAME:-desconhecido} / kernel $(uname -r)"
+case "${ID:-} ${ID_LIKE:-}" in
+  *ubuntu*|*debian*) ok "distro suportada pelo SSHield" ;;
+  *) die "distro não suportada (${ID:-?}); o script recusa por desenho" ;;
+esac
+bash -n "$SSHIELD" && ok "bash -n sem erros de sintaxe" || die "sshield.sh tem erro de sintaxe"
+if sshd_ok; then ok "sshd -t passa antes de mexer (base sã)" ; else die "sshd -t já falha antes do teste; corrige isso primeiro"; fi
+note "sessão actual: ${SSH_CONNECTION:-?}   (abre uma segunda sessão antes de continuar)"
+
+CFG_HASH_PRE="$(hash_cfg)"
+DROPINS_PRE="$(dropins)"
+DROPIN_PRE_EXISTED=no
+case " $DROPINS_PRE " in *" 99-hardening.conf "*) DROPIN_PRE_EXISTED=yes ;; esac
+PORT_PRE="$(eff Port)"; PORT_PRE="${PORT_PRE:-22}"
+SOCKET_PRE=no;  [ -f "$SOCKET_CONF" ] && SOCKET_PRE=yes
+UFW_PRE=no;     ufw_active && UFW_PRE=yes
+RULE2222_PRE=no; ufw_has "$SSH_PORT" && RULE2222_PRE=yes
+BK_COUNT_PRE="$(ls -1d "$BACKUP_DIR"/2* 2>/dev/null | wc -l)"
+LATEST_PRE=absent
+[ -f "$BACKUP_DIR/latest" ] && LATEST_PRE="$(cat "$BACKUP_DIR/latest" 2>/dev/null)"
+
+# Fim do pré-voo: estado registado. A partir daqui há alterações reais.
+note "porta SSH actual: $PORT_PRE | UFW activo: $UFW_PRE | ssh.socket: $([ "$(systemctl is-active ssh.socket 2>/dev/null)" = active ] && echo sim || echo nao)"
+printf '\n'
+printf 'Isto vai alterar sem pedir mais nada: %s, %s, %s e o firewall.\n' \
+  "$DROPIN" "$BACKUP_DIR" "$SOCKET_CONF"
+printf 'Escreve TESTAR para continuar (qualquer outra coisa aborta): '
+read -r ANSWER || die "sem resposta"
+[ "$ANSWER" = "TESTAR" ] || { printf 'abortado a pedido.\n'; exit 0; }
+h1 "Estado inicial"
+{ printf 'cfgfhash=%s\ndropins=%s\nporta=%s\nsocket=%s\nufw=%s\nregra2222=%s\n' \
+    "$CFG_HASH_PRE" "$DROPINS_PRE" "$PORT_PRE" "$SOCKET_PRE" "$UFW_PRE" "$RULE2222_PRE"; } >> "$LOG"
+
+# ------------------------------------------- 1. caminhos só de leitura --------
+h1 "1. Caminhos só de leitura (--version, --help, --status)"
+"$SSHIELD" --version 2>&1 | tee -a "$LOG" | tail -1
+"$SSHIELD" --version 2>&1 | grep -qE 'SSHield [0-9]' && ok "--version responde" || bad "--version não devolveu versão"
+"$SSHIELD" --help >/dev/null 2>&1 && ok "--help sai com 0" || bad "--help falhou"
+"$SSHIELD" --status >> "$LOG" 2>&1
+"$SSHIELD" --status >/dev/null 2>&1; RC=$?
+[ "$RC" -eq 0 ] || warn "--status devolveu $RC (esperado antes do endurecimento: há verificações falhadas)"
+[ "$(hash_cfg)" = "$CFG_HASH_PRE" ] && [ "$(dropins)" = "$DROPINS_PRE" ] \
+  && ok "--status não alterou a configuração" || bad "--status alterou ficheiros (devia ser só leitura)"
+listening "$PORT_PRE" && ok "porta $PORT_PRE continua a escutar" || bad "porta $PORT_PRE desapareceu após --status"
+
+h1 "2. Simulação (--dry-run) não toca no sistema"
+"$SSHIELD" --dry-run >/tmp/sshield-dry.$$ 2>&1 <<< '0'
+grep -qiE 'simula|dry' /tmp/sshield-dry.$$ && ok "--dry-run correu e anunciou simulação" || bad "--dry-run não anunciou simulação"
+rm -f /tmp/sshield-dry.$$
+[ "$(hash_cfg)" = "$CFG_HASH_PRE" ] && [ "$(dropins)" = "$DROPINS_PRE" ] \
+  && ok "--dry-run não alterou a configuração" || bad "--dry-run alterou ficheiros"
+
+# ------------------------------------------------ 3. backup (menu 3) ----------
+h1 "3. Backup (menu 3)"
+drive 3 "s" >/dev/null
+BK_NOW="$(ls -1d "$BACKUP_DIR"/2* 2>/dev/null | wc -l)"
+[ "$BK_NOW" -gt "$BK_COUNT_PRE" ] && ok "novo snapshot criado em $BACKUP_DIR" || bad "não apareceu snapshot novo"
+[ -f "$BACKUP_DIR/latest" ] && ok "ficheiro 'latest' presente" || bad "'latest' não foi escrito"
+BK_LAST="$BACKUP_DIR/$(cat "$BACKUP_DIR/latest" 2>/dev/null)"
+[ -f "$BK_LAST/sshd_config" ] && cmp -s "$BK_LAST/sshd_config" "$SSHD_CONFIG" \
+  && ok "snapshot tem cópia fiel do sshd_config" || bad "snapshot sem cópia do sshd_config"
+[ -d "$BK_LAST/sshd_config.d" ] && ok "snapshot inclui sshd_config.d/" || bad "snapshot sem sshd_config.d/"
+[ -f "$DROPIN" ] && ok "drop-in 99-hardening.conf criado" || bad "drop-in não foi criado"
+sshd_ok && ok "sshd -t continua válido" || bad "sshd -t falhou após o backup"
+[ "$(eff Port)" = "$PORT_PRE" ] && ok "porta ainda $PORT_PRE (backup não mudou nada de rede)" || bad "a porta mudou no passo de backup"
+
+# ------------------------------------------------ 4. porta 2222 (menu 4) ------
+h1 "4. Porta 2222 (menu 4)"
+drive 4 "s" >/dev/null
+grep -qE "^[[:space:]]*Port[[:space:]]+$SSH_PORT" "$DROPIN" 2>/dev/null \
+  && ok "drop-in tem 'Port $SSH_PORT'" || bad "drop-in sem 'Port $SSH_PORT'"
+[ "$(eff Port)" = "$SSH_PORT" ] && ok "configuração efectiva: Port $SSH_PORT" || bad "Port efectiva = $(eff Port)"
+sshd_ok && ok "sshd -t válido depois da mudança" || bad "sshd -t falhou: o rollback devia ter actuado"
+listening "$SSH_PORT" && ok "SSH a escutar em $SSH_PORT" || bad "nada a escutar em $SSH_PORT"
+banner_ok "$SSH_PORT" && ok "banner SSH em $SSH_PORT (ligação real aceite)" || bad "sem banner SSH em $SSH_PORT"
+if [ "$UFW_PRE" = yes ]; then
+  ufw_has "$SSH_PORT" && ok "UFW tem regra para $SSH_PORT/tcp" || bad "UFW sem regra para $SSH_PORT/tcp"
+else
+  note "UFW inactivo neste servidor — regra de firewall não testada"
+fi
+if socket_mode; then
+  grep -qE "^ListenStream=$SSH_PORT" "$SOCKET_CONF" 2>/dev/null \
+    && ok "override do ssh.socket aponta para $SSH_PORT" || bad "ssh.socket activo mas override ausente/errado"
+else
+  note "sem ssh.socket (modo serviço) — override não aplicável"
+fi
+listening "$PORT_PRE" && warn "a porta $PORT_PRE ainda escuta (só fecha no menu 9)" || note "porta $PORT_PRE já não escuta"
+
+# ------------------------------------------------ 5. validar (menu 7) ---------
+h1 "5. Validar (menu 7)"
+drive 7 "s" >/dev/null
+sshd_ok && ok "sshd -t válido após validar" || bad "sshd -t falhou após validar"
+listening "$SSH_PORT" && ok "SSH continua em $SSH_PORT após o reload" || bad "SSH deixou de escutar em $SSH_PORT"
+if [ "$UFW_PRE" = yes ]; then
+  ufw_has "$SSH_PORT" && ok "regra de firewall para $SSH_PORT mantida" || bad "perdeu-se a regra de $SSH_PORT"
+fi
+
+# ------------------------------------- 6. root e chaves (menus 5 e 6) ---------
+h1 "6. Root e chaves (menus 5 e 6)"
+if $WITH_LOCKDOWN; then
+  drive 5 "s" >/dev/null
+  drive 6 "s" >/dev/null
+  sshd_ok && ok "sshd -t válido após os passos de root/chaves" || bad "sshd -t falhou após root/chaves"
+  grep -qiE 'recus|sem chave|no key' "$LOG" && note "o script recusou um passo por falta de chave (guarda activa)"
+  note "aplicado: PermitRootLogin=$(eff PermitRootLogin) PasswordAuthentication=$(eff PasswordAuthentication)"
+  listening "$SSH_PORT" && ok "SSH a escutar em $SSH_PORT" || bad "SSH deixou de escutar"
+  note "a sessão aberta mantém-se, mas confirma na 2.ª sessão que ainda entras; o passo 8 repõe isto"
+else
+  note "ignorado: estes passos desligam a autenticação por password"
+  note "para os incluir (só se tiveres chave E uma 2.ª sessão aberta): --with-lockdown"
+fi
+
+# ------------------------------------------------ 7. fechar 22 (menu 9) ------
+if $WITH_CLOSE22; then
+  h1 "7. Fechar porta $PORT_PRE (menu 9)"
+  drive 9 "$SSH_PORT" "s" >/dev/null
+  listening "$PORT_PRE" && bad "porta $PORT_PRE continua aberta" || ok "porta $PORT_PRE fechada"
+  listening "$SSH_PORT" && ok "SSH continua em $SSH_PORT" || bad "fechar $PORT_PRE derrubou também $SSH_PORT"
+  if [ "$UFW_PRE" = yes ]; then
+    ufw_has "$PORT_PRE" && warn "UFW mantém regra para $PORT_PRE (ver secção de limpeza)" || ok "UFW já não tem regra para $PORT_PRE"
+    warn "regras de $PORT_PRE apagadas pelo SSHield não são repostas automaticamente; se precisares: ufw allow $PORT_PRE/tcp"
+  fi
+else
+  h1 "7. Fechar porta $PORT_PRE (menu 9) — ignorado"
+  note "não testado; corre com --with-close22 para o incluir"
+fi
+
+# ------------------------------------------------ 8. desfazer (menu 11) ------
+h1 "8. Desfazer (menu 11) — reposição"
+if [ -d "$BK_LAST" ]; then
+  note "o desfazer repõe o ÚLTIMO snapshot; aponto o 'latest' ao snapshot original do teste"
+  printf '%s\n' "$(basename "$BK_LAST")" > "$BACKUP_DIR/latest"
+else
+  warn "não há snapshot do passo 3; o desfazer vai usar o último que existir"
+fi
+drive 11 "s" >/dev/null
+[ "$(hash_cfg)" = "$CFG_HASH_PRE" ] && ok "sshd_config idêntico ao original (sha256)" || bad "sshd_config diferente do original"
+[ "$(dropins)" = "$DROPINS_PRE" ] && ok "sshd_config.d igual ao original: [${DROPINS_PRE}]" || bad "sshd_config.d ficou [$(dropins)]"
+[ "$SOCKET_PRE" = yes ] && { [ -f "$SOCKET_CONF" ] && ok "override do socket reposto" || bad "override do socket perdido"; } \
+  || { [ -f "$SOCKET_CONF" ] && bad "override do socket não foi removido" || ok "override do socket removido"; }
+[ "$(eff Port)" = "$PORT_PRE" ] && ok "Port efectiva voltou a $PORT_PRE" || bad "Port efectiva ficou $(eff Port)"
+sshd_ok && ok "sshd -t válido depois do desfazer" || bad "sshd -t falhou depois do desfazer"
+listening "$PORT_PRE" && ok "SSH voltou a escutar em $PORT_PRE" || bad "SSH não voltou a $PORT_PRE"
+banner_ok "$PORT_PRE" && ok "banner SSH em $PORT_PRE" || bad "sem banner SSH em $PORT_PRE"
+
+# ------------------------------------------------ 9. limpeza final ----------
+h1 "9. Limpeza (o que o teste criou e o desfazer não removeu)"
+if [ -f "$DROPIN" ] && [ "$DROPIN_PRE_EXISTED" = no ]; then
+  rm -f "$DROPIN"
+  systemctl daemon-reload 2>/dev/null || true
+  systemctl reload ssh 2>/dev/null || systemctl restart ssh 2>/dev/null || true
+  ok "drop-in criado pelo teste removido (não existia antes)"
+fi
+if [ "$UFW_PRE" = yes ] && [ "$RULE2222_PRE" = no ] && ufw_has "$SSH_PORT"; then
+  ufw --force delete allow "$SSH_PORT/tcp" >/dev/null 2>&1 || true
+  if ufw_has "$SSH_PORT"; then   # o passo "validar" cria uma regra do tipo limit
+    ufw --force delete limit "$SSH_PORT/tcp" >/dev/null 2>&1 || true
+  fi
+  if ufw_has "$SSH_PORT"; then
+    warn "não consegui remover a regra $SSH_PORT/tcp; remove à mão: ufw delete allow $SSH_PORT/tcp"
+  else
+    ok "regra $SSH_PORT/tcp removida do UFW (o desfazer não a remove)"
+  fi
+fi
+if [ "$UFW_PRE" = no ] && ufw_active; then
+  warn "o UFW ficou activo e não estava no início; decide tu se o mantém"
+fi
+if [ "$LATEST_PRE" = absent ]; then
+  rm -f "$BACKUP_DIR/latest"
+else
+  printf '%s\n' "$LATEST_PRE" > "$BACKUP_DIR/latest" 2>/dev/null || true
+fi
+note "os snapshots criados por este teste ficam em $BACKUP_DIR (podes apagá-los quando quiseres)"
+sshd_ok && ok "sshd -t válido no fim" || bad "sshd -t inválido no fim — usa o bloco de recuperação abaixo"
+listening "$PORT_PRE" && ok "estado final: SSH em $PORT_PRE" || bad "estado final: SSH não está em $PORT_PRE"
+
+# ------------------------------------------------ resumo --------------------
+{
+  printf '\n================ RESUMO ================\n'
+  printf 'passou: %s   falhou: %s\n' "$PASS" "$FAIL"
+  printf 'transcript completo: %s\n' "$LOG"
+  printf '\nNão coberto por este teste:\n'
+  printf '  - extras (menu 10): fail2ban e actualizações automáticas instalam pacotes\n'
+  printf '  - interface whiptail/dialog (aqui correu sempre em modo texto)\n'
+  printf '  - Ubuntu/Debian diferentes desta distro, e servidores com nftables próprio\n'
+  printf '  - a fraqueza conhecida do passo "fechar 22": remove regras UFW com "|| true"\n'
+  $WITH_CLOSE22   || printf '  - fechar a porta 22 (menu 9): corre com --with-close22\n'
+  $WITH_LOCKDOWN  || printf '  - root/chaves (menus 5 e 6): corre com --with-lockdown\n'
+  printf '  - o menu 2 (aplicar tudo) nao foi corrido: faz o mesmo que os passos 3-7\n'
+} | tee -a "$LOG"
+
+[ "$FAIL" -eq 0 ] || rescue_hint
+printf '\nEnvia-me o ficheiro %s que eu analiso o resultado.\n' "$LOG"

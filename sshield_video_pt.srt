@@ -1,0 +1,32 @@
+1
+00:00:00,000 --> 00:00:11,750
+SSHield: um script, sete passos, zero trancas.
+
+2
+00:00:11,750 --> 00:00:24,550
+Porta 22 exposta, passwords e root: os três alvos favoritos.
+
+3
+00:00:24,550 --> 00:00:36,390
+Verificar estado · Aplicar tudo · Passos individuais · Extras
+
+4
+00:00:36,390 --> 00:00:51,830
+O ssh.socket do Ubuntu ignora a linha Port — o SSHield trata disso.
+
+5
+00:00:51,830 --> 00:01:06,270
+Sem chave pública, o script bloqueia o passo e explica porquê.
+
+6
+00:01:06,270 --> 00:01:25,530
+Se o sshd -t falhar, o backup volta e o serviço não reinicia.
+
+7
+00:01:25,530 --> 00:01:38,530
+Tudo opcional, explicado em linguagem simples antes de aplicar.
+
+8
+00:01:38,530 --> 00:01:51,050
+github.com · MIT · António Lourenço Ferreira
+
