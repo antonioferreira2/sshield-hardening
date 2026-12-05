@@ -111,6 +111,24 @@ Validated on **Ubuntu 22.04** and in `--dry-run` with `--sim-distro` for AlmaLin
 
 > **Honest note:** validated with `bash -n`, `shellcheck` and `--dry-run` against a simulated root (Debian-like sshd_config, `50-cloud-init.conf`, `ssh.socket`). It has not been run on a real Linux server during development — try it on a VM or container first.
 
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every push to `main` and on pull requests:
+
+- `bash -n` and `shellcheck -x --severity=warning` on `sshield.sh`, `install.sh` and `sshield_selftest.sh` (both blocking).
+- `sshield_selftest.sh --with-lockdown` inside throwaway systemd containers: **Ubuntu 22.04** with `ssh.service` and **Ubuntu 24.04** with `ssh.socket` (socket activation; the job fails if the socket is not active).
+
+Nothing runs against a real server: the repository is mounted read-only in the container and the transcript is uploaded as a build artifact.
+
+To run the same self-test locally with Docker (it does not touch your machine):
+
+```bash
+bash .github/scripts/run-selftest-in-container.sh 22.04
+bash .github/scripts/run-selftest-in-container.sh 24.04
+```
+
+It pulls `jrei/systemd-ubuntu:<version>` (with a fallback image), needs a Docker daemon you can use, writes the logs to `ci-logs/<version>/` (git-ignored) and exits non-zero when the self-test reports failures.
+
 ## System updates
 
 Menu → **Updates** (or `Extras → System updates`):

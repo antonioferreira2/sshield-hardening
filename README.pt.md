@@ -123,6 +123,24 @@ Validado em **Ubuntu 22.04** e em modo `--dry-run` com `--sim-distro` para AlmaL
 
 > **Nota honesta:** o script foi validado com `bash -n`, `shellcheck` e em modo `--dry-run` com uma raiz simulada (sshd_config ao estilo Debian, `50-cloud-init.conf`, `ssh.socket`). Não foi testado num servidor Linux real durante o desenvolvimento — testa primeiro numa VM ou contentor.
 
+## Integração contínua
+
+O `.github/workflows/ci.yml` corre em cada push para `main` e em pull requests:
+
+- `bash -n` e `shellcheck -x --severity=warning` sobre `sshield.sh`, `install.sh` e `sshield_selftest.sh` (ambos bloqueantes).
+- `sshield_selftest.sh --with-lockdown` em contentores systemd descartáveis: **Ubuntu 22.04** com `ssh.service` e **Ubuntu 24.04** com `ssh.socket` (socket activation; o job falha se o socket não estiver ativo).
+
+Nada corre contra um servidor real: o repositório é montado só de leitura no contentor e o transcript sobe como artefacto do build.
+
+Para correr o mesmo self-test localmente com Docker (não toca na tua máquina):
+
+```bash
+bash .github/scripts/run-selftest-in-container.sh 22.04
+bash .github/scripts/run-selftest-in-container.sh 24.04
+```
+
+Descarrega o `jrei/systemd-ubuntu:<versão>` (com imagem de recurso), precisa de um daemon Docker utilizável, grava os logs em `ci-logs/<versão>/` (ignorado pelo git) e sai com código diferente de zero quando o self-test reporta falhas.
+
 ## Atualizações do sistema
 
 Menu → **Atualizações** (ou `Extras → Atualizações do sistema`):
