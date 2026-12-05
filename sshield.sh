@@ -262,6 +262,10 @@ _msg st_pubkey "Autenticação por chave ativa" "Public key authentication on"
 _msg st_pubkey_bad "Autenticação por chave desativada" "Public key authentication off"
 _msg st_syntax "Sintaxe do sshd válida" "sshd syntax valid"
 _msg st_syntax_bad "Sintaxe do sshd com erros" "sshd syntax errors"
+_msg st_noroot "%s: não verificável sem root" "%s: cannot check without root"
+_msg st_syntax_noroot "Sintaxe do sshd: não verificável sem root" "sshd syntax: cannot check without root"
+_msg st_noroot_hint "Corre este comando como root para verificares a configuração completa: sudo ./sshield.sh --status" \
+  "Run this command as root for the full check: sudo ./sshield.sh --status"
 _msg st_ufw "UFW ativo, regra para %s" "UFW active, rule for %s"
 _msg st_ufw_partial "UFW ativo mas sem regra para %s" "UFW active but no rule for %s"
 _msg st_ufw_off "UFW inativo (firewall não protege)" "UFW inactive (firewall is not protecting)"
@@ -1157,6 +1161,7 @@ undo_all() {
 # -----------------------------------------------------------------------------
 REPORT=""
 N_OK=0; N_BAD=0; N_WARN=0; N_TOTAL=0
+STATUS_NOROOT=0
 
 st_ok()   { REPORT+="${MARK_OK} $1"$'\n'; N_OK=$((N_OK + 1)); }
 st_bad()  { REPORT+="${MARK_NO} $1"$'\n'; N_BAD=$((N_BAD + 1)); }
@@ -1164,29 +1169,54 @@ st_warn() { REPORT+="${MARK_WARN} $1"$'\n'; N_WARN=$((N_WARN + 1)); }
 
 status_build() {
   REPORT=""; N_OK=0; N_BAD=0; N_WARN=0
-  local v
+  local v noroot=0 uid f
+  uid="$(id -u)"
+  # Sem root há ficheiros que podem estar fechados (drop-ins 0600) e o
+  # 'sshd -t' precisa das host keys: não inventar falhas que não existem.
+  if [ "$uid" -ne 0 ]; then
+    [ -r "$SSHD_CONFIG" ] || noroot=1
+    for f in "$DROPIN_DIR"/*.conf; do
+      [ -f "$f" ] || continue
+      [ -r "$f" ] || noroot=1
+    done
+  fi
+  STATUS_NOROOT=$noroot
 
-  if [ -f "$DROPIN" ]; then st_ok "$(t st_dropin)"; else st_bad "$(t st_dropin)"; fi
+  if [ "$noroot" = 1 ]; then st_warn "$(t st_noroot "$(basename "$DROPIN")")"
+  elif [ -f "$DROPIN" ]; then st_ok "$(t st_dropin)"
+  else st_bad "$(t st_dropin)"; fi
 
-  v="$(effective Port)"
-  if [ "$v" = "$SSH_PORT" ]; then st_ok "$(t st_port "$v")"
-  else st_bad "$(t st_port_bad "${v:-22}" "$SSH_PORT")"; fi
+  if [ "$noroot" = 1 ]; then st_warn "$(t st_noroot Port)"; else
+    v="$(effective Port)"
+    if [ "$v" = "$SSH_PORT" ]; then st_ok "$(t st_port "$v")"
+    else st_bad "$(t st_port_bad "${v:-22}" "$SSH_PORT")"; fi
+  fi
 
-  v="$(effective PermitRootLogin)"
-  case "$v" in no|prohibit-password|without-password) st_ok "$(t st_root)";; *) st_bad "$(t st_root_bad "${v:-yes}")";; esac
+  if [ "$noroot" = 1 ]; then st_warn "$(t st_noroot PermitRootLogin)"; else
+    v="$(effective PermitRootLogin)"
+    case "$v" in no|prohibit-password|without-password) st_ok "$(t st_root)";; *) st_bad "$(t st_root_bad "${v:-yes}")";; esac
+  fi
 
-  v="$(effective PasswordAuthentication)"
-  if [ "$v" = "no" ]; then st_ok "$(t st_pass)"; else st_bad "$(t st_pass_bad "${v:-yes}")"; fi
+  if [ "$noroot" = 1 ]; then st_warn "$(t st_noroot PasswordAuthentication)"; else
+    v="$(effective PasswordAuthentication)"
+    if [ "$v" = "no" ]; then st_ok "$(t st_pass)"; else st_bad "$(t st_pass_bad "${v:-yes}")"; fi
+  fi
 
-  v="$(effective KbdInteractiveAuthentication)"
-  if [ "$v" = "no" ]; then st_ok "$(t st_kbd)"; else st_warn "$(t st_kbd_bad "${v:-?}")"; fi
+  if [ "$noroot" = 1 ]; then st_warn "$(t st_noroot KbdInteractiveAuthentication)"; else
+    v="$(effective KbdInteractiveAuthentication)"
+    if [ "$v" = "no" ]; then st_ok "$(t st_kbd)"; else st_warn "$(t st_kbd_bad "${v:-?}")"; fi
+  fi
 
-  v="$(effective PubkeyAuthentication)"
-  if [ "$v" = "no" ]; then st_bad "$(t st_pubkey_bad)"; else st_ok "$(t st_pubkey)"; fi
+  if [ "$noroot" = 1 ]; then st_warn "$(t st_noroot PubkeyAuthentication)"; else
+    v="$(effective PubkeyAuthentication)"
+    if [ "$v" = "no" ]; then st_bad "$(t st_pubkey_bad)"; else st_ok "$(t st_pubkey)"; fi
+  fi
 
-  local out rc=0
-  out="$(sshd_test)" || rc=$?
-  if [ "$rc" -eq 0 ]; then st_ok "$(t st_syntax)"; else st_bad "$(t st_syntax_bad)"; fi
+  if [ "$uid" -ne 0 ]; then st_warn "$(t st_syntax_noroot)"; else
+    local out rc=0
+    out="$(sshd_test)" || rc=$?
+    if [ "$rc" -eq 0 ]; then st_ok "$(t st_syntax)"; else st_bad "$(t st_syntax_bad)"; fi
+  fi
 
   if ufw_active; then
     if ufw_has_rule "$SSH_PORT"; then st_ok "$(t st_ufw "$SSH_PORT")"; else st_warn "$(t st_ufw_partial "$SSH_PORT")"; fi
@@ -1217,7 +1247,12 @@ status_mode() { # devolve 0 se não houver falhas
   status_build
   local out
   out="$REPORT"$'\n'"$(t st_summary "$N_TOTAL" "$N_OK" "$N_BAD" "$N_WARN")"$'\n\n'
-  out+="$(if [ "$N_BAD" -eq 0 ]; then t st_all_ok; else t st_fix; fi)"$'\n'
+  if [ "${STATUS_NOROOT:-0}" = "1" ]; then
+    # nada foi validado: dar a conclusão como boa seria enganador
+    out+="$(t st_noroot_hint)"$'\n'
+  else
+    out+="$(if [ "$N_BAD" -eq 0 ]; then t st_all_ok; else t st_fix; fi)"$'\n'
+  fi
   if [ "$UI" = "text" ]; then
     printf '\n\033[1m== %s ==\033[0m\n%s' "$(t st_title)" "$out"
     printf '%s\n' "$(t log_note "$LOGFILE")"
@@ -1653,7 +1688,7 @@ mon_frame() { # largura altura -> MON_FRAME
       [ "$cpu" -ge 85 ] && cu="$MON_CR"
       case "$comm" in *sshield*) cu="$MON_CCY";; esac
       L+=("  ${MON_CDIM}$(printf '%6s' "$pid")${MON_C0} $(printf '%-10s' "${user:0:10}") ${cu}$(printf '%5s' "$cpu")${MON_C0} $(printf '%5s' "$mem")  ${cu}${MON_CUT}${MON_C0}")
-    done < <(printf '%s\n' ${MON_ROWS[@]+"${MON_ROWS[@]}"} | sort -t'|' -k1,1nr | head -n "$maxrows")
+    done < <(printf '%s\n' ${MON_ROWS[@]+"${MON_ROWS[@]}"} | sort -t'|' -k1,1nr -k2,2n | head -n "$maxrows")
   else
     L+=("  ${MON_CDIM}—${MON_C0}")
   fi
@@ -1675,8 +1710,12 @@ mon_frame() { # largura altura -> MON_FRAME
 }
 
 mon_once() {
+  # Sem TTY: um frame em texto simples. Duas amostras para que a CPU e os
+  # débitos não saiam sempre a zero (a primeira amostra não tem delta).
+  MON_ASCII=1
   mon_init
   mon_sample
+  if [ -d "$MON_PROC_ROOT" ]; then sleep 1; mon_sample; fi
   mon_frame 100 40
   printf '%s' "$MON_FRAME" | sed "s/$(printf '\033')\[[0-9;?]*[a-zA-Z]//g"
 }
@@ -1818,9 +1857,10 @@ cleanup_sim() {
 
 log_init() {
   if $DRY_RUN; then LOGFILE="$SIM_ROOT/var/log/sshield.log"; else LOGFILE="/var/log/sshield.log"; fi
-  if ! : >> "$LOGFILE" 2>/dev/null; then
+  # 2>/dev/null primeiro: se o redirecionamento falhar, o aviso também é calado
+  if ! : 2>/dev/null >> "$LOGFILE"; then
     LOGFILE="${TMPDIR:-/tmp}/sshield.log"
-    : >> "$LOGFILE" 2>/dev/null || LOGFILE="/dev/null"
+    : 2>/dev/null >> "$LOGFILE" || LOGFILE="/dev/null"
   fi
 }
 
