@@ -36,6 +36,8 @@ id_ed25519*
 /tmp/
 /backups/
 /var-backups/
+# logs do CI quando o self-test corre localmente (ci-logs/<versao>/)
+/ci-logs/
 
 # lixo de sistema operativo
 .DS_Store

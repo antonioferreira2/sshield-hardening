@@ -1,0 +1,60 @@
+name: CI
+
+# Lint and the full self-test on every push/PR: bash -n, shellcheck and
+# sshield_selftest.sh inside throwaway Ubuntu 22.04 (ssh.service) and
+# 24.04 (ssh.socket) systemd containers. Nothing runs against a real server.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: bash -n + shellcheck
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: bash -n (sintaxe)
+        run: bash -n sshield.sh install.sh sshield_selftest.sh
+
+      # erros bloqueiam o merge; avisos ficam visíveis mas não falham o build
+      - name: shellcheck (erros)
+        run: shellcheck -x --severity=error sshield.sh install.sh sshield_selftest.sh
+
+      - name: shellcheck (avisos, informativo)
+        continue-on-error: true
+        run: shellcheck -x --severity=warning --format=gcc sshield.sh install.sh sshield_selftest.sh
+
+  selftest:
+    name: selftest Ubuntu ${{ matrix.ubuntu }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        # 22.04: ssh.service; 24.04: ssh.socket (socket activation)
+        ubuntu: ["22.04", "24.04"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Selftest em contentor descartável
+        run: bash .github/scripts/run-selftest-in-container.sh "${{ matrix.ubuntu }}"
+
+      - name: Guardar logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: selftest-ubuntu-${{ matrix.ubuntu }}
+          path: ci-logs/${{ matrix.ubuntu }}/
+          if-no-files-found: warn
