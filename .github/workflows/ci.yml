@@ -52,6 +52,28 @@ jobs:
       - name: shellcheck
         run: shellcheck -x --severity=warning --format=gcc sshield.sh install.sh sshield_selftest.sh
 
+      - name: Confirm installer release pin
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=v1.2.3
+          git fetch --no-tags origin "refs/tags/$tag:refs/tags/$tag"
+
+          installer_version="$(sed -n 's/^VERSION="\([^"]*\)"$/\1/p' install.sh)"
+          installer_sha256="$(sed -n 's/^SHA256="\([^"]*\)"$/\1/p' install.sh)"
+          tag_version="$(git show "$tag:sshield.sh" | sed -n 's/^VERSION="\([^"]*\)"$/\1/p')"
+          tag_sha256="$(git show "$tag:sshield.sh" | sha256sum | awk '{print $1}')"
+
+          if [[ "$installer_version" != "${tag#v}" || "$installer_version" != "$tag_version" ]]; then
+            echo "install.sh VERSION ($installer_version) does not match $tag (sshield.sh VERSION=$tag_version)." >&2
+            exit 1
+          fi
+          if [[ "$installer_sha256" != "$tag_sha256" ]]; then
+            echo "install.sh SHA256 ($installer_sha256) does not match sshield.sh at $tag ($tag_sha256)." >&2
+            exit 1
+          fi
+          echo "install.sh pins $tag and its sshield.sh SHA-256 matches."
+
   selftest:
     name: selftest Ubuntu ${{ matrix.ubuntu }}
     runs-on: ubuntu-22.04

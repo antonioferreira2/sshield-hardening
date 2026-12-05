@@ -71,41 +71,20 @@ else
   fi
 fi
 
-# sha256 of a file, with whichever tool the system has. Prints the hex digest.
-sha256_of() { # file
-  if command -v sha256sum >/dev/null 2>&1; then
-    sha256sum "$1" | awk '{print $1}'
-  elif command -v shasum >/dev/null 2>&1; then
-    shasum -a 256 "$1" | awk '{print $1}'
-  elif command -v openssl >/dev/null 2>&1; then
-    openssl dgst -sha256 "$1" | awk '{print $NF}'
-  else
-    return 1
-  fi
-}
-
 # Refuses to go on unless $1 is the released sshield.sh.
 verify_sshield() { # file
-  local file=$1 actual
-  if ! actual="$(sha256_of "$file")" || [ -z "$actual" ]; then
-    cat >&2 <<EOS
-Error: no SHA-256 tool found (sha256sum, shasum or openssl), so sshield.sh
-cannot be verified. Install one of them and try again (coreutils, perl or
-openssl), or copy sshield.sh from a machine where you already checked it:
-  sha256sum sshield.sh   # must print $SHA256
-EOS
-    exit 1
-  fi
+  local actual
+  actual="$(sha256sum "$1" | awk '{print $1}')"
   if [ "$actual" != "$SHA256" ]; then
     cat >&2 <<EOS
-Error: sshield.sh does not match SSHield $VERSION, so nothing was installed.
+Error: sshield.sh does not match SSHield $VERSION (tag $REF); nothing was installed.
 
-  expected (tag $REF): $SHA256
-  got:                 $actual
+  expected SHA-256: $SHA256
+  received:         ${actual:-unavailable}
 
-Do not install it. If this is a clone, you are probably not on $REF:
-  git checkout $REF
-If the file was downloaded, the download was corrupted or tampered with.
+The file may be from a different checkout, corrupted, or modified. If this is a
+clone, run 'git checkout $REF' and try again. Otherwise, re-download or copy
+sshield.sh from tag $REF and try again.
 EOS
     exit 1
   fi
