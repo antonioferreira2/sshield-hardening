@@ -154,35 +154,13 @@ Menu → **Undo (restore backup)**. It first saves the current state as `pre-und
 
 ## Screenshots
 
-Three frames taken from the walkthrough video below (English version, 1920×1080), plus two captures of the real output in a throwaway Ubuntu 24.04 container:
-
-**Main menu** — one entry point for checking, applying and undoing.
+The console, as it looks in a throwaway Ubuntu 24.04 container (read-only runs; nothing was applied):
 
 ![Main menu](screenshots/01-menu.png)
 
-**A run driven from the menu** — backup first, then the port change, including the `ssh.socket` override.
+![Status report](screenshots/02-status.png)
 
-![Menu-driven run](screenshots/02-run-menu.png)
-
-**Verification** — syntax, firewall rate limit, effective `sshd -T`, who is listening; port 22 closes only after a second session on 2222.
-
-![Verification](screenshots/03-verification.png)
-
-**`--status` on a stock Ubuntu 24.04** — 20 checks (12 OK, 4 missing, 4 warnings), each one pointing at the menu entry that fixes it. Read-only, no root needed for most of it.
-
-![Status](screenshots/04-status.png)
-
-**Self-test summary** — `sshield_selftest.sh --with-lockdown` in the same disposable container: 44 checks passed, 0 failed.
-
-![Self-test summary](screenshots/05-selftest.png)
-
-## Videos
-
-Two-minute walkthrough with narration and subtitles burned into the picture (no sidecar file needed to read them):
-
-- `sshield_video_pt.mp4` — Portuguese (1:51), subtitles burned in
-- `sshield_video_en.mp4` — English (1:59), subtitles burned in
-- `sshield_video_pt.srt` / `sshield_video_en.srt` — subtitle files, kept for reuse, edits or translation
+![Escalation vectors](screenshots/03-vectors.png)
 
 ## License
 

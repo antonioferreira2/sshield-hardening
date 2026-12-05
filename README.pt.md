@@ -166,35 +166,13 @@ Menu → **Desfazer (repor backup)**. Guarda primeiro o estado atual em `pre-und
 
 ## Capturas de ecrã
 
-Três frames tirados do vídeo de apresentação abaixo (versão inglesa, 1920×1080), mais duas capturas do output real num contentor Ubuntu 24.04 descartável:
-
-**Menu principal** — um único ponto de entrada para verificar, aplicar e desfazer.
+A consola, como aparece num contentor Ubuntu 24.04 descartável (execuções só de leitura; nada foi aplicado):
 
 ![Menu principal](screenshots/01-menu.png)
 
-**Uma execução pelo menu** — primeiro o backup, depois a mudança de porta, incluindo o override do `ssh.socket`.
+![Relatório de estado](screenshots/02-status.png)
 
-![Execução pelo menu](screenshots/02-run-menu.png)
-
-**Verificação** — sintaxe, limite de tentativas na firewall, `sshd -T` efetivo, quem está à escuta; a porta 22 só fecha depois de uma segunda sessão na 2222.
-
-![Verificação](screenshots/03-verification.png)
-
-**`--status` num Ubuntu 24.04 de origem** — 20 verificações (12 OK, 4 em falta, 4 avisos), cada uma a apontar a entrada do menu que a corrige. Só lê, sem root para a maior parte.
-
-![Estado](screenshots/04-status.png)
-
-**Resumo do self-test** — `sshield_selftest.sh --with-lockdown` no mesmo contentor descartável: 44 verificações passaram, 0 falharam.
-
-![Resumo do self-test](screenshots/05-selftest.png)
-
-## Vídeos
-
-Apresentação de 2 minutos, com narração e legendas já gravadas na imagem (não precisas de ficheiro à parte para as ler):
-
-- `sshield_video_pt.mp4` — português (1:51 min), legendas queimadas
-- `sshield_video_en.mp4` — inglês (1:59 min), legendas queimadas
-- `sshield_video_pt.srt` / `sshield_video_en.srt` — legendas em ficheiro separado, para reutilizar, editar ou traduzir
+![Vectores de escalada](screenshots/03-vectors.png)
 
 ## Licença
 
