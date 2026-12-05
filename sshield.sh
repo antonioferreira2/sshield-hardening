@@ -53,6 +53,13 @@ else
   MON_C0=""; MON_CB=""; MON_CDIM=""; MON_CCY=""; MON_CG=""; MON_CY=""; MON_CR=""; MON_CE=""
 fi
 UI_H="${MON_CB}${MON_CCY}"; UI_0="$MON_C0"
+
+# Nome com que o programa foi invocado ("./sshield.sh" ou "sshield" no PATH) e
+# caminho absoluto, para os avisos que pedem root com sudo.
+case "$0" in
+  */*) SELF_CMD="./$(basename "$0")"; SELF_ABS="$(cd "$(dirname "$0")" 2>/dev/null && pwd)/$(basename "$0")" ;;
+  *) SELF_CMD="$0"; SELF_ABS="$(command -v "$0" 2>/dev/null || printf '%s' "$0")" ;;
+ esac
 SIM_ROOT=""
 SIM_DISTRO=""
 BK_DIR=""
@@ -364,8 +371,8 @@ _msg st_syntax "Sintaxe do sshd válida" "sshd syntax valid"
 _msg st_syntax_bad "Sintaxe do sshd com erros" "sshd syntax errors"
 _msg st_noroot "%s: não verificável sem root" "%s: cannot check without root"
 _msg st_syntax_noroot "Sintaxe do sshd: não verificável sem root" "sshd syntax: cannot check without root"
-_msg st_noroot_hint "Corre este comando como root para verificares a configuração completa: sudo ./sshield.sh --status" \
-  "Run this command as root for the full check: sudo ./sshield.sh --status"
+_msg st_noroot_hint "Corre este comando como root para verificares a configuração completa: sudo %s --status" \
+  "Run this command as root for the full check: sudo %s --status"
 _msg st_distro "Distro: %s · pacotes: %s · firewall: %s · SELinux: %s" "Distro: %s · packages: %s · firewall: %s · SELinux: %s"
 _msg st_fw "%s ativo, regra para %s" "%s active, rule for %s"
 _msg st_fw_partial "%s ativo mas sem regra para %s" "%s active but no rule for %s"
@@ -476,10 +483,33 @@ choose_ui() {
   else UI="text"; fi
 }
 
+# Regra com o titulo, de largura fixa: fecha a caixa mesmo com titulos longos.
+ui_rule() {
+  local n=$((58 - ${#1})) dashes
+  [ "$n" -lt 6 ] && n=6
+  printf -v dashes '%*s' "$n" ''
+  printf '%s╭─ %s %s╮%s\n' "$UI_H" "$1" "${dashes// /─}" "$UI_0"
+}
+
+# Tamanho da caixa limitado ao terminal: com 24 linhas o whiptail falha com
+# dimensoes maiores do que o ecra.
+ui_dims() { # max_h max_w -> "h w"
+  local h=$1 w=$2 tl=${LINES:-0} tw=${COLUMNS:-0}
+  [ "$tl" -gt 0 ] || tl="$(tput lines 2>/dev/null || echo 24)"
+  [ "$tw" -gt 0 ] || tw="$(tput cols 2>/dev/null || echo 80)"
+  case "$tl" in ''|*[!0-9]*) tl=24;; esac
+  case "$tw" in ''|*[!0-9]*) tw=80;; esac
+  [ "$h" -le $((tl - 2)) ] || h=$((tl - 2))
+  [ "$w" -le $((tw - 4)) ] || w=$((tw - 4))
+  [ "$h" -ge 10 ] || h=10
+  [ "$w" -ge 40 ] || w=40
+  printf '%s %s' "$h" "$w"
+}
+
 ui_menu() { # title text "key|Label|Description"...
   local title="$1" text="$2"; shift 2
   local -a keys=() labels=() descs=() args=()
-  local it rest ans i n
+  local it rest ans i n mh mw mlist
   for it in "$@"; do
     keys+=("${it%%|*}")
     rest="${it#*|}"
@@ -488,17 +518,23 @@ ui_menu() { # title text "key|Label|Description"...
   done
   if [ "$UI" = "whiptail" ] || [ "$UI" = "dialog" ]; then
     for i in "${!keys[@]}"; do args+=("${labels[$i]}" "${descs[$i]}"); done
+    read -r mh mw <<< "$(ui_dims 26 82)"
+    mlist=$((mh - 8))
+    [ "$mlist" -le "${#keys[@]}" ] || mlist="${#keys[@]}"
+    [ "$mlist" -ge 4 ] || mlist=4
     if [ "$UI" = "whiptail" ]; then
-      ans="$(whiptail --title "$title" --menu "$text" 26 82 16 "${args[@]}" 3>&1 1>&2 2>&3)" || return 1
+      ans="$(whiptail --title "$title" --menu "$text" "$mh" "$mw" "$mlist" "${args[@]}" 3>&1 1>&2 2>&3)" || return 1
     else
-      ans="$(dialog --title "$title" --menu "$text" 26 82 16 "${args[@]}" 3>&1 1>&2 2>&3)" || return 1
+      ans="$(dialog --title "$title" --menu "$text" "$mh" "$mw" "$mlist" "${args[@]}" 3>&1 1>&2 2>&3)" || return 1
     fi
     for i in "${!keys[@]}"; do
       if [ "${labels[$i]}" = "$ans" ]; then printf '%s' "${keys[$i]}"; return 0; fi
     done
     return 0
   fi
-  printf '\n%s╭─ %s ─────────────────────────────────────────╮%s\n%s\n\n' "$UI_H" "$title" "$UI_0" "$text" >&2
+  printf '\n' >&2
+  ui_rule "$title" >&2
+  printf '%s\n\n' "$text" >&2
   for i in "${!keys[@]}"; do
     printf '  %2d) %-36s %s\n' "$((i + 1))" "${labels[$i]}" "${descs[$i]}" >&2
   done
@@ -514,39 +550,46 @@ ui_menu() { # title text "key|Label|Description"...
 }
 
 ui_msgbox() { # title text
-  local title="$1" text="$2"
+  local title="$1" text="$2" mh mw
+  read -r mh mw <<< "$(ui_dims 22 80)"
   if [ "$UI" = "whiptail" ]; then
-    whiptail --title "$title" --msgbox "$text" 22 80
+    whiptail --title "$title" --msgbox "$text" "$mh" "$mw"
   elif [ "$UI" = "dialog" ]; then
-    dialog --title "$title" --msgbox "$text" 22 80
+    dialog --title "$title" --msgbox "$text" "$mh" "$mw"
   else
-    printf '\n%s╭─ %s ─────────────────────────────────────────╮%s\n%s\n' "$UI_H" "$title" "$UI_0" "$text"
+    printf '\n'
+    ui_rule "$title"
+    printf '%s\n' "$text"
     pause
   fi
 }
 
 ui_textbox() { # title text
-  local title="$1" text="$2" f
+  local title="$1" text="$2" f mh mw
   f="$(mktemp 2>/dev/null || echo "/tmp/sshield.$$.txt")"
   printf '%s\n' "$text" > "$f"
+  read -r mh mw <<< "$(ui_dims 30 100)"
   if [ "$UI" = "whiptail" ]; then
-    whiptail --title "$title" --scrolltext --textbox "$f" 30 100
+    whiptail --title "$title" --scrolltext --textbox "$f" "$mh" "$mw"
   elif [ "$UI" = "dialog" ]; then
-    dialog --title "$title" --textbox "$f" 30 100
+    dialog --title "$title" --textbox "$f" "$mh" "$mw"
   else
-    printf '\n%s╭─ %s ─────────────────────────────────────────╮%s\n%s\n' "$UI_H" "$title" "$UI_0" "$text"
+    printf '\n'
+    ui_rule "$title"
+    printf '%s\n' "$text"
     pause
   fi
   rm -f "$f"
 }
 
 ui_yesno() { # title text [no]
-  local title="$1" text="$2" def="${3:-yes}" ans
+  local title="$1" text="$2" def="${3:-yes}" ans mh mw
+  read -r mh mw <<< "$(ui_dims 20 80)"
   if [ "$UI" = "whiptail" ]; then
-    whiptail --title "$title" --yesno "$text" 20 80
+    whiptail --title "$title" --yesno "$text" "$mh" "$mw"
     return $?
   elif [ "$UI" = "dialog" ]; then
-    dialog --title "$title" --yesno "$text" 20 80
+    dialog --title "$title" --yesno "$text" "$mh" "$mw"
     return $?
   fi
   if [ "$def" = "no" ]; then
@@ -560,12 +603,13 @@ ui_yesno() { # title text [no]
 }
 
 ui_input() { # title prompt default
-  local title="$1" prompt="$2" def="${3:-}" ans
+  local title="$1" prompt="$2" def="${3:-}" ans mh mw
+  read -r mh mw <<< "$(ui_dims 12 80)"
   if [ "$UI" = "whiptail" ]; then
-    whiptail --title "$title" --inputbox "$prompt" 12 80 "$def" 3>&1 1>&2 2>&3
+    whiptail --title "$title" --inputbox "$prompt" "$mh" "$mw" "$def" 3>&1 1>&2 2>&3
     return $?
   elif [ "$UI" = "dialog" ]; then
-    dialog --title "$title" --inputbox "$prompt" 12 80 "$def" 3>&1 1>&2 2>&3
+    dialog --title "$title" --inputbox "$prompt" "$mh" "$mw" "$def" 3>&1 1>&2 2>&3
     return $?
   fi
   printf '\n%s%s%s\n%s [%s]: ' "$UI_H" "$title" "$UI_0" "$prompt" "$def" >&2
@@ -2199,7 +2243,7 @@ status_mode() { # devolve 0 se não houver falhas
   out="$REPORT"$'\n'"$(t st_summary "$N_TOTAL" "$N_OK" "$N_BAD" "$N_WARN")"$'\n\n'
   if [ "${STATUS_NOROOT:-0}" = "1" ]; then
     # nada foi validado: dar a conclusão como boa seria enganador
-    out+="$(t st_noroot_hint)"$'\n'
+    out+="$(t st_noroot_hint "$SELF_ABS")"$'\n'
   else
     out+="$(if [ "$N_BAD" -eq 0 ]; then t st_all_ok; else t st_fix; fi)"$'\n'
   fi
@@ -2853,21 +2897,23 @@ main_loop() {
 # Argumentos, preparação
 # -----------------------------------------------------------------------------
 usage() {
-  cat <<EOF
-$PROG $VERSION — $AUTHOR
+  # shellcheck disable=SC2059
+  printf "$(cat <<'EOS'
+%s %s — %s
 
-  sudo ./sshield.sh                    Menu interativo (PT; muda para EN com L)
-  sudo ./sshield.sh --status           Relatório só de leitura, para cron/CI
-  ./sshield.sh --monitor               Dashboard ao vivo (CPU, memória, disco, rede)
-  ./sshield.sh --monitor --interval 1
-  ./sshield.sh --dry-run               Simulação: não altera o sistema
-  ./sshield.sh --dry-run --sim-distro almalinux
-                                       Finge ser outra distro (ubuntu, debian,
-                                       rhel, centos, almalinux, rocky, fedora...)
-  ./sshield.sh --lang en               Arranca em inglês
-  ./sshield.sh --version               Versão
-  ./sshield.sh --help                  Esta ajuda
-EOF
+  sudo %s                    Menu interativo (PT; muda para EN com L)
+  sudo %s --status           Relatório só de leitura, para cron/CI
+  %s --monitor               Dashboard ao vivo (CPU, memória, disco, rede)
+  %s --monitor --interval 1
+  %s --dry-run               Simulação: não altera o sistema
+  %s --dry-run --sim-distro almalinux
+                             Finge ser outra distro (ubuntu, debian,
+                             rhel, centos, almalinux, rocky, fedora...)
+  %s --lang en               Arranca em inglês
+  %s --version               Versão
+  %s --help                  Esta ajuda
+EOS
+)\n" "$PROG" "$VERSION" "$AUTHOR" "$SELF_CMD" "$SELF_CMD" "$SELF_CMD" "$SELF_CMD" "$SELF_CMD" "$SELF_CMD" "$SELF_CMD" "$SELF_CMD" "$SELF_CMD"
 }
 
 setup_simulation() {

@@ -46,7 +46,13 @@ cd sshield-hardening
 sudo bash install.sh
 ```
 
-Para desinstalar: `sudo rm -f /usr/local/bin/sshield`. Não há dependências a instalar: usa `whiptail` (ou `dialog`) se existirem e, caso contrário, um menu de texto simples.
+Sem root, só para a tua conta (fica em `~/.local/bin/sshield`, que o `~/.profile` já põe no PATH):
+
+```bash
+bash install.sh --user
+```
+
+Para desinstalar: `sudo rm -f /usr/local/bin/sshield` (ou `rm -f ~/.local/bin/sshield` numa instalação `--user`). Não há dependências a instalar: usa `whiptail` (ou `dialog`) se existirem e, caso contrário, um menu de texto simples.
 
 ### Uso
 
@@ -160,7 +166,13 @@ cd sshield-hardening
 sudo bash install.sh
 ```
 
-To uninstall: `sudo rm -f /usr/local/bin/sshield`. No dependencies to install: it uses `whiptail` (or `dialog`) when available and falls back to a plain text menu.
+Without root, for your account only (goes to `~/.local/bin/sshield`, which `~/.profile` already puts on PATH):
+
+```bash
+bash install.sh --user
+```
+
+To uninstall: `sudo rm -f /usr/local/bin/sshield` (or `rm -f ~/.local/bin/sshield` for a `--user` install). No dependencies to install: it uses `whiptail` (or `dialog`) when available and falls back to a plain text menu.
 
 ### Usage
 
