@@ -166,7 +166,7 @@ Menu → **Desfazer (repor backup)**. Guarda primeiro o estado atual em `pre-und
 
 ## Capturas de ecrã
 
-Frames tirados do vídeo de apresentação abaixo (versão inglesa, 1920×1080):
+Três frames tirados do vídeo de apresentação abaixo (versão inglesa, 1920×1080), mais duas capturas do output real num contentor Ubuntu 24.04 descartável:
 
 **Menu principal** — um único ponto de entrada para verificar, aplicar e desfazer.
 
@@ -179,6 +179,14 @@ Frames tirados do vídeo de apresentação abaixo (versão inglesa, 1920×1080):
 **Verificação** — sintaxe, limite de tentativas na firewall, `sshd -T` efetivo, quem está à escuta; a porta 22 só fecha depois de uma segunda sessão na 2222.
 
 ![Verificação](screenshots/03-verification.png)
+
+**`--status` num Ubuntu 24.04 de origem** — 20 verificações (12 OK, 4 em falta, 4 avisos), cada uma a apontar a entrada do menu que a corrige. Só lê, sem root para a maior parte.
+
+![Estado](screenshots/04-status.png)
+
+**Resumo do self-test** — `sshield_selftest.sh --with-lockdown` no mesmo contentor descartável: 44 verificações passaram, 0 falharam.
+
+![Resumo do self-test](screenshots/05-selftest.png)
 
 ## Vídeos
 

@@ -154,7 +154,7 @@ Menu → **Undo (restore backup)**. It first saves the current state as `pre-und
 
 ## Screenshots
 
-Frames taken from the walkthrough video below (English version, 1920×1080):
+Three frames taken from the walkthrough video below (English version, 1920×1080), plus two captures of the real output in a throwaway Ubuntu 24.04 container:
 
 **Main menu** — one entry point for checking, applying and undoing.
 
@@ -167,6 +167,14 @@ Frames taken from the walkthrough video below (English version, 1920×1080):
 **Verification** — syntax, firewall rate limit, effective `sshd -T`, who is listening; port 22 closes only after a second session on 2222.
 
 ![Verification](screenshots/03-verification.png)
+
+**`--status` on a stock Ubuntu 24.04** — 20 checks (12 OK, 4 missing, 4 warnings), each one pointing at the menu entry that fixes it. Read-only, no root needed for most of it.
+
+![Status](screenshots/04-status.png)
+
+**Self-test summary** — `sshield_selftest.sh --with-lockdown` in the same disposable container: 44 checks passed, 0 failed.
+
+![Self-test summary](screenshots/05-selftest.png)
 
 ## Videos
 
