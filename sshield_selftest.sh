@@ -214,7 +214,7 @@ sshd_ok && ok "sshd -t continua válido" || bad "sshd -t falhou após o backup"
 
 # ------------------------------------------------ 4. porta 2222 (menu 4) ------
 h1 "4. Porta 2222 (menu $M_PORT)"
-drive "$M_PORT" "s" >/dev/null
+drive "$M_PORT" "s" "s" >/dev/null
 grep -qE "^[[:space:]]*Port[[:space:]]+$SSH_PORT" "$DROPIN" 2>/dev/null \
   && ok "drop-in tem 'Port $SSH_PORT'" || bad "drop-in sem 'Port $SSH_PORT'"
 [ "$(eff Port)" = "$SSH_PORT" ] && ok "configuração efectiva: Port $SSH_PORT" || bad "Port efectiva = $(eff Port)"
@@ -237,6 +237,11 @@ else
   note "sem ssh.socket (modo serviço) — override não aplicável"
 fi
 listening "$PORT_PRE" && warn "a porta $PORT_PRE ainda escuta (só fecha no menu 9)" || note "porta $PORT_PRE já não escuta"
+if systemctl list-timers --all 2>/dev/null | grep -q 'sshield-guard'; then
+  bad "guarda anti-lockout ainda pendente depois de confirmar o acesso"
+else
+  ok "guarda anti-lockout cancelada depois de confirmar o acesso"
+fi
 
 # ------------------------------------------------ 5. validar (menu 7) ---------
 h1 "5. Validar (menu $M_VALIDATE)"
@@ -265,7 +270,7 @@ fi
 # ------------------------------------------------ 7. fechar 22 (menu 9) ------
 if $WITH_CLOSE22; then
   h1 "7. Fechar porta $PORT_PRE (menu $M_CLOSE22)"
-  drive "$M_CLOSE22" "$SSH_PORT" "s" >/dev/null
+  drive "$M_CLOSE22" "$SSH_PORT" "s" "s" >/dev/null
   listening "$PORT_PRE" && bad "porta $PORT_PRE continua aberta" || ok "porta $PORT_PRE fechada"
   listening "$SSH_PORT" && ok "SSH continua em $SSH_PORT" || bad "fechar $PORT_PRE derrubou também $SSH_PORT"
   if [ "$UFW_PRE" = yes ]; then

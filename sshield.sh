@@ -31,10 +31,17 @@ BACKUP_DIR="/var/backups/sshield"
 SOCKET_DIR="/etc/systemd/system/ssh.socket.d"
 SOCKET_CONF="$SOCKET_DIR/99-sshield.conf"
 LOGFILE="/var/log/sshield.log"
+STATE_DIR="/var/lib/sshield"
+GUARD_FILE="$STATE_DIR/guard"
+# Segundos até ao restauro automático (10 min). SSHIELD_GUARD_SECONDS é só
+# para testar a guarda sem esperar 10 minutos.
+GUARD_SECS="${SSHIELD_GUARD_SECONDS:-600}"
 SSH_PORT="2222"
 
 DRY_RUN=false
 STATUS_ONLY=false
+GUARD_CANCEL=false
+GUARD_RESTORE=""
 MONITOR_ONLY=false
 UI_LANG="en"
 UI="text"
@@ -295,6 +302,36 @@ _msg s_verify_nobk "Sem snapshot desta sessão para repor. Confirma à mão e v�
   "No snapshot from this session to restore. Check by hand and see the log: %s" \
   "Aucun instantané de cette session à restaurer. Vérifie à la main et regarde le journal : %s" \
   "No hay copia de esta sesión que restaurar. Compruébalo a mano y mira el registro: %s"
+_msg s_guard_t "Guarda anti-lockout" "Anti-lockout guard" \
+  "Garde anti-verrouillage" "Guarda anti-bloqueo"
+_msg s_guard_armed "Guarda armada: daqui a %s minutos o SSHield repõe o snapshot %s e volta a abrir a porta 22, a menos que a canceles." \
+  "Guard armed: in %s minutes SSHield restores snapshot %s and reopens port 22, unless you cancel it." \
+  "Garde armée : dans %s minutes, SSHield restaure l'instantané %s et rouvre le port 22, sauf si vous l'annulez." \
+  "Guarda armada: dentro de %s minutos SSHield restaura la copia %s y vuelve a abrir el puerto 22, salvo que la canceles."
+_msg s_guard_q "Já entras pela porta %s numa segunda sessão? Se sim, cancelo a guarda agora." \
+  "Can you still log in on port %s from a second session? If so, I cancel the guard now." \
+  "Pouvez-vous encore vous connecter sur le port %s depuis une seconde session ? Si oui, j'annule la garde maintenant." \
+  "¿Puedes entrar todavía por el puerto %s desde una segunda sesión? Si sí, cancelo la guarda ahora."
+_msg s_guard_cancelled "Guarda cancelada: já não há restauro automático pendente." \
+  "Guard cancelled: no automatic restore is pending." \
+  "Garde annulée : plus de restauration automatique en attente." \
+  "Guarda cancelada: ya no hay restauración automática pendiente."
+_msg s_guard_kept "Guarda mantida. Cancela quando confirmares o acesso: sshield --cancel-guard" \
+  "Guard kept. Cancel it once you confirm access: sshield --cancel-guard" \
+  "Garde maintenue. Annulez-la quand vous aurez confirmé l'accès : sshield --cancel-guard" \
+  "Guarda mantenida. Cancélala cuando confirmes el acceso: sshield --cancel-guard"
+_msg s_guard_nosystemd "Este sistema não tem systemd-run/systemctl: sem poder agendar o restauro automático não faço esta alteração, para não te trancar fora." \
+  "This system has no systemd-run/systemctl: without the scheduled restore I will not make this change, so you cannot be locked out." \
+  "Ce système n'a pas systemd-run/systemctl : sans la restauration planifiée, je ne fais pas cette modification, pour ne pas vous verrouiller dehors." \
+  "Este sistema no tiene systemd-run/systemctl: sin la restauración programada no hago este cambio, para no dejarte fuera."
+_msg s_guard_fired "Guarda disparada: repus %s e voltei a abrir a porta 22." \
+  "Guard fired: I restored %s and reopened port 22." \
+  "Garde déclenchée : j'ai restauré %s et rouvert le port 22." \
+  "Guarda disparada: restauré %s y volví a abrir el puerto 22."
+_msg s_guard_fire_fail "Guarda disparada mas não consegui repor tudo; vê %s." \
+  "Guard fired but I could not restore everything; see %s." \
+  "Garde déclenchée mais je n'ai pas tout restauré ; voir %s." \
+  "Guarda disparada pero no pude restaurarlo todo; mira %s."
 _msg s_preview_hint "Vais aplicar exactamente isto (diff -u: - atual, + novo):" \
   "This is exactly what will change (diff -u: - current, + new):" \
   "Voici exactement ce qui va changer (diff -u : - actuel, + nouveau) :" \
@@ -1526,6 +1563,69 @@ verify_effective() {
   return 1
 }
 
+# --- Guarda anti-lockout -----------------------------------------------------
+# Antes de mudar a porta ou fechar a 22, agenda-se (systemd-run) um restauro do
+# snapshot para daqui a GUARD_SECS segundos. Se o admin confirmar que ainda
+# entra, cancela; se se trancar fora, o servidor volta sozinho ao estado anterior.
+guard_available() { have systemd-run && have systemctl; }
+
+guard_arm() { # snapshot-dir — imprime o nome da unidade
+  local dir="$1" unit
+  if $DRY_RUN; then log "DRY-RUN: guarda de ${GUARD_SECS}s sobre $dir"; printf 'dry-run-guard'; return 0; fi
+  guard_available || return 2
+  unit="sshield-guard-$(date +%s)"
+  mkdir -p "$STATE_DIR" 2>/dev/null && chmod 700 "$STATE_DIR" 2>/dev/null
+  printf 'unit=%s\ndir=%s\nsecs=%s\n' "$unit" "$dir" "$GUARD_SECS" > "$GUARD_FILE" 2>/dev/null || true
+  if ! sys systemd-run --quiet --collect --on-active="${GUARD_SECS}s" \
+        --unit="$unit" --description="SSHield anti-lockout guard" \
+        "$SELF_ABS" --restore-guard "$dir"; then
+    rm -f "$GUARD_FILE" 2>/dev/null || true
+    return 1
+  fi
+  log "guarda armada: $unit (${GUARD_SECS}s)"
+  printf '%s' "$unit"
+}
+
+guard_cancel() { # [unidade]
+  local unit="${1:-}"
+  if [ -z "$unit" ] && [ -f "$GUARD_FILE" ]; then
+    unit="$(sed -n 's/^unit=//p' "$GUARD_FILE" 2>/dev/null | head -n1)"
+  fi
+  [ -n "$unit" ] || { rm -f "$GUARD_FILE" 2>/dev/null || true; return 0; }
+  if $DRY_RUN; then log "DRY-RUN: cancelar guarda $unit"; rm -f "$GUARD_FILE" 2>/dev/null || true; return 0; fi
+  sys systemctl stop "$unit.timer" "$unit.service" >/dev/null 2>&1 || true
+  rm -f "$GUARD_FILE" 2>/dev/null || true
+  log "guarda cancelada: $unit"
+}
+
+# Executado pela unidade temporária: repõe o snapshot e volta a abrir a 22.
+restore_guard() { # dir
+  local dir="$1" out rc=0
+  log "guarda: disparada, repondo $dir"
+  if ! restore_snapshot "$dir"; then
+    log "guarda: falhou a reposição de $dir"
+    printf '%s\n' "$(t s_guard_fire_fail "$LOGFILE")"
+    return 1
+  fi
+  # Repor a configuração não chega se a 22 estiver fechada na firewall.
+  fw_open 22 >/dev/null 2>&1 || log "guarda: não abri a 22 na firewall (sigo mesmo assim)"
+  out="$(sshd_test)" || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    log "guarda: sshd -t falhou: $out"
+    printf '%s\n' "$(t s_guard_fire_fail "$LOGFILE")"
+    return 1
+  fi
+  if ! reload_ssh; then
+    log "guarda: o serviço não reiniciou"
+    printf '%s\n' "$(t s_guard_fire_fail "$LOGFILE")"
+    return 1
+  fi
+  rm -f "$GUARD_FILE" 2>/dev/null || true
+  log "guarda: reposto e sshd recarregado"
+  printf '%s\n' "$(t s_guard_fired "$dir")"
+  return 0
+}
+
 # --- Pré-visualização do que vai mudar ---------------------------------------
 # Texto do drop-in depois de aplicar os pares key value (sem escrever nada).
 dropin_with() { # key value [key value...]
@@ -1862,7 +1962,7 @@ step_backup() {
 }
 
 step_port() {
-  local socket_mode="no" newd snew=""
+  local socket_mode="no" newd snew="" guard_unit=""
   local -a pv=()
   ui_msgbox "$(t s_port_title)" "$(t s_port_what)"
 
@@ -1904,8 +2004,15 @@ step_port() {
     fi
   fi
 
+  # Guarda anti-lockout: a partir daqui a porta pode mudar debaixo dos pés.
+  if ! guard_unit="$(guard_arm "$BK_DIR")"; then
+    ui_msgbox "$(t s_guard_t)" "$(t s_guard_nosystemd)"
+    return 1
+  fi
+
   if ! file_set_key "$DROPIN" "Port" "$SSH_PORT"; then
     rollback_ssh "não escrevi $DROPIN" || true
+    guard_cancel "$guard_unit"
     ui_msgbox "$(t s_port_title)" "$(t s_port_err "$LOGFILE")"
     return 1
   fi
@@ -1918,26 +2025,34 @@ ListenStream=
 ListenStream=$SSH_PORT
 "; then
       rollback_ssh "não escrevi $SOCKET_CONF" || true
+      guard_cancel "$guard_unit"
       ui_msgbox "$(t s_port_title)" "$(t s_port_err "$LOGFILE")"
       return 1
     fi
     sys systemctl daemon-reload || true
   fi
 
-  if ! commit_ssh "$(t s_port_title)"; then return 1; fi
+  if ! commit_ssh "$(t s_port_title)"; then guard_cancel "$guard_unit"; return 1; fi
 
   # O sshd -T tem de mostrar a porta nova e o serviço tem de estar à escuta nela.
   # Em modo socket o Port do ficheiro é ignorado (conta o ListenStream), por isso
   # só se confere a escuta.
   if [ "$socket_mode" = yes ]; then
-    if ! verify_effective "$(t s_port_title)" "$SSH_PORT"; then return 1; fi
+    if ! verify_effective "$(t s_port_title)" "$SSH_PORT"; then guard_cancel "$guard_unit"; return 1; fi
   else
-    if ! verify_effective "$(t s_port_title)" "$SSH_PORT" "Port=$SSH_PORT"; then return 1; fi
+    if ! verify_effective "$(t s_port_title)" "$SSH_PORT" "Port=$SSH_PORT"; then guard_cancel "$guard_unit"; return 1; fi
   fi
 
   local smsg
   if [ "$socket_mode" = yes ]; then smsg="$(t s_port_socket_yes)"; else smsg="$(t s_port_socket_no)"; fi
   ui_msgbox "$(t s_port_title)" "$(t s_port_done "$SSH_PORT" "$smsg" "$SSH_PORT" "$ADMIN_USER")"
+  ui_msgbox "$(t s_guard_t)" "$(t s_guard_armed "$(( GUARD_SECS / 60 ))" "$BK_DIR")"
+  if ui_yesno "$(t s_guard_t)" "$(t s_guard_q "$SSH_PORT")"; then
+    guard_cancel "$guard_unit"
+    ui_msgbox "$(t s_guard_t)" "$(t s_guard_cancelled)"
+  else
+    ui_msgbox "$(t s_guard_t)" "$(t s_guard_kept)"
+  fi
   return 0
 }
 
@@ -2068,8 +2183,21 @@ step_close22() {
   fi
   if ! ui_yesno "$(t confirm_t)" "$(t confirm_apply)"; then ui_msgbox "$(t confirm_t)" "$(t cancelled)"; return 1; fi
 
+  ensure_backup || { ui_msgbox "$(t s_close_title)" "$(t s_backup_err)"; return 1; }
+  local guard_unit
+  if ! guard_unit="$(guard_arm "$BK_DIR")"; then
+    ui_msgbox "$(t s_guard_t)" "$(t s_guard_nosystemd)"
+    return 1
+  fi
   fw_close 22
   ui_msgbox "$(t s_close_title)" "$(t s_close_done "$SSH_PORT")"
+  ui_msgbox "$(t s_guard_t)" "$(t s_guard_armed "$(( GUARD_SECS / 60 ))" "$BK_DIR")"
+  if ui_yesno "$(t s_guard_t)" "$(t s_guard_q "$SSH_PORT")"; then
+    guard_cancel "$guard_unit"
+    ui_msgbox "$(t s_guard_t)" "$(t s_guard_cancelled)"
+  else
+    ui_msgbox "$(t s_guard_t)" "$(t s_guard_kept)"
+  fi
   return 0
 }
 
@@ -3587,6 +3715,7 @@ $ttl
   sudo $SELF_CMD                    Menu interativo (--lang pt|fr|es)
   sudo $SELF_CMD --status           Relatório de estado, só de leitura (cron/CI)
   $SELF_CMD --vectors               Resumo dos vectores de escalada
+  $SELF_CMD --cancel-guard          Cancela a guarda anti-lockout pendente
   $SELF_CMD --monitor               Painel ao vivo (CPU, memória, disco, rede)
   $SELF_CMD --monitor --interval 1
   $SELF_CMD --dry-run               Simulação: não altera nada
@@ -3605,6 +3734,7 @@ $ttl
   sudo $SELF_CMD                    Menu interactif (--lang pt|fr|es)
   sudo $SELF_CMD --status           Rapport d'état, en lecture seule (cron/CI)
   $SELF_CMD --vectors               Résumé des vecteurs d'escalade
+  $SELF_CMD --cancel-guard          Annule la garde anti-verrouillage en attente
   $SELF_CMD --monitor               Tableau de bord en direct (CPU, mémoire, disque, réseau)
   $SELF_CMD --monitor --interval 1
   $SELF_CMD --dry-run               Simulation : ne modifie rien
@@ -3624,6 +3754,7 @@ $ttl
   sudo $SELF_CMD                    Menú interactivo (--lang pt|fr|es)
   sudo $SELF_CMD --status           Informe de estado, solo lectura (cron/CI)
   $SELF_CMD --vectors               Resumen de los vectores de escalada
+  $SELF_CMD --cancel-guard          Cancela la guarda anti-bloqueo pendiente
   $SELF_CMD --monitor               Panel en vivo (CPU, memoria, disco, red)
   $SELF_CMD --monitor --interval 1
   $SELF_CMD --dry-run               Simulación: no cambia nada
@@ -3642,6 +3773,7 @@ $ttl
   sudo $SELF_CMD                    Interactive menu (--lang pt|fr|es)
   sudo $SELF_CMD --status           Read-only status report (cron/CI)
   $SELF_CMD --vectors               Escalation vectors recap
+  $SELF_CMD --cancel-guard          Cancel the pending anti-lockout guard
   $SELF_CMD --monitor               Live dashboard (CPU, memory, disk, network)
   $SELF_CMD --monitor --interval 1
   $SELF_CMD --dry-run               Simulation: changes nothing
@@ -3659,7 +3791,8 @@ EOF
 setup_simulation() {
   SIM_ROOT="$(mktemp -d 2>/dev/null || echo "/tmp/sshield-sim-$$")"
   mkdir -p "$SIM_ROOT/etc/ssh/sshd_config.d" "$SIM_ROOT/var/backups/sshield" \
-           "$SIM_ROOT/var/log" "$SIM_ROOT/home/ubuntu/.ssh" "$SIM_ROOT/etc/systemd/system"
+           "$SIM_ROOT/var/log" "$SIM_ROOT/home/ubuntu/.ssh" "$SIM_ROOT/etc/systemd/system" \
+           "$SIM_ROOT/var/lib/sshield"
   cat > "$SIM_ROOT/etc/ssh/sshd_config" <<'EOS'
 # Simulated /etc/ssh/sshd_config (Debian-like)
 Include /etc/ssh/sshd_config.d/*.conf
@@ -3687,6 +3820,8 @@ EOS
   SOCKET_DIR="$SIM_ROOT/etc/systemd/system/ssh.socket.d"
   SOCKET_CONF="$SOCKET_DIR/99-sshield.conf"
   LOGFILE="$SIM_ROOT/var/log/sshield.log"
+  STATE_DIR="$SIM_ROOT/var/lib/sshield"
+  GUARD_FILE="$STATE_DIR/guard"
 }
 
 cleanup_sim() {
@@ -3727,6 +3862,8 @@ parse_args() {
       --sim-distro|--sim) shift; SIM_DISTRO="$(printf '%s' "${1:-}" | tr 'A-Z' 'a-z')";;
       --sim-distro=*|--sim=*) SIM_DISTRO="$(printf '%s' "${1#*=}" | tr 'A-Z' 'a-z')";;
       --vectors) VECTORS_ONLY=true;;
+      --cancel-guard) GUARD_CANCEL=true;;
+      --restore-guard) shift; GUARD_RESTORE="${1:-}";;
       --lang) shift; UI_LANG="${1:-en}";;
       --lang=*) UI_LANG="${1#*=}";;
       --pt|--portugues) UI_LANG="pt";;
@@ -3757,6 +3894,15 @@ main() {
   log_init
   detect_distro
   detect_tools
+  if [ -n "${GUARD_RESTORE:-}" ]; then
+    restore_guard "$GUARD_RESTORE"
+    exit $?
+  fi
+  if ${GUARD_CANCEL:-false}; then
+    guard_cancel
+    printf '%s\n' "$(t s_guard_cancelled)"
+    exit 0
+  fi
   ADMIN_USER="$(detect_admin_user)"
   log "início: $PROG $VERSION (lang=$UI_LANG dry=$DRY_RUN user=$ADMIN_USER)"
 
