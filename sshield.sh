@@ -469,7 +469,8 @@ sys_sh() {
 # -----------------------------------------------------------------------------
 choose_ui() {
   if [ ! -t 0 ] || [ ! -t 1 ]; then UI="text"; return; fi
-  case "${TERM:-dumb}" in dumb) UI="text"; return;; esac
+  # Sessões SSH costumam ter TERM=dumb: o whiptail precisa de um terminal real.
+  case "${TERM:-dumb}" in dumb|"") export TERM=xterm;; esac
   if have whiptail; then UI="whiptail"
   elif have dialog; then UI="dialog"
   else UI="text"; fi
@@ -497,7 +498,7 @@ ui_menu() { # title text "key|Label|Description"...
     done
     return 0
   fi
-  printf '\n%s== %s ==%s\n%s\n\n' "$UI_H" "$title" "$UI_0" "$text" >&2
+  printf '\n%s╭─ %s ─────────────────────────────────────────╮%s\n%s\n\n' "$UI_H" "$title" "$UI_0" "$text" >&2
   for i in "${!keys[@]}"; do
     printf '  %2d) %-36s %s\n' "$((i + 1))" "${labels[$i]}" "${descs[$i]}" >&2
   done
@@ -519,7 +520,7 @@ ui_msgbox() { # title text
   elif [ "$UI" = "dialog" ]; then
     dialog --title "$title" --msgbox "$text" 22 80
   else
-    printf '\n%s-- %s --%s\n%s\n' "$UI_H" "$title" "$UI_0" "$text"
+    printf '\n%s╭─ %s ─────────────────────────────────────────╮%s\n%s\n' "$UI_H" "$title" "$UI_0" "$text"
     pause
   fi
 }
@@ -533,7 +534,7 @@ ui_textbox() { # title text
   elif [ "$UI" = "dialog" ]; then
     dialog --title "$title" --textbox "$f" 30 100
   else
-    printf '\n%s===== %s =====%s\n%s\n' "$UI_H" "$title" "$UI_0" "$text"
+    printf '\n%s╭─ %s ─────────────────────────────────────────╮%s\n%s\n' "$UI_H" "$title" "$UI_0" "$text"
     pause
   fi
   rm -f "$f"
