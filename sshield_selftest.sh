@@ -190,7 +190,7 @@ rhel_out="$("$SSHIELD" --dry-run --verbose --sim-distro almalinux 2>&1 <<< '0')"
 h1 "2b. Monitor (--monitor) é só de leitura"
 "$SSHIELD" --monitor >/tmp/sshield-mon.$$ 2>&1
 [ -s /tmp/sshield-mon.$$ ] && ok "--monitor devolveu um frame" || bad "--monitor não escreveu nada"
-grep -q 'SSHield monitor' /tmp/sshield-mon.$$ && ok "cabeçalho do monitor presente" || warn "sem cabeçalho do monitor neste terminal"
+grep -qE 'SSHield.*monitor' /tmp/sshield-mon.$$ && ok "cabeçalho do monitor presente" || warn "sem cabeçalho do monitor neste terminal"
 grep -q $'\e\[' /tmp/sshield-mon.$$ && warn "saída com escapes ANSI (terminal não interativo devia ser texto simples)" \
   || ok "sem escapes ANSI fora de um tty"
 rm -f /tmp/sshield-mon.$$
