@@ -174,6 +174,10 @@ A consola, como aparece num contentor Ubuntu 24.04 descartável (execuções só
 
 ![Vectores de escalada](screenshots/03-vectors.png)
 
+Resumo do self-test — `sshield_selftest.sh --with-lockdown` no mesmo contentor: 48 verificações passaram, 0 falharam.
+
+![Resumo do self-test](screenshots/04-selftest.png)
+
 ## Licença
 
 MIT — usa, altera e partilha. Sem garantias: testa antes de aplicar em produção.

@@ -162,6 +162,10 @@ The console, as it looks in a throwaway Ubuntu 24.04 container (read-only runs; 
 
 ![Escalation vectors](screenshots/03-vectors.png)
 
+Self-test summary — `sshield_selftest.sh --with-lockdown` in the same container: 48 checks passed, 0 failed.
+
+![Self-test summary](screenshots/04-selftest.png)
+
 ## License
 
 MIT. No warranty: test before using it in production.
