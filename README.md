@@ -141,6 +141,16 @@ bash .github/scripts/run-selftest-in-container.sh rocky9
 
 It pulls `jrei/systemd-ubuntu:<version>` for the Ubuntu versions and `geerlingguy/docker-rockylinux9-ansible` (falling back to `rockylinux:9`) for `rocky9`, needs a Docker daemon you can use, writes the logs to `ci-logs/<version>/` (git-ignored) and exits non-zero when the self-test reports failures.
 
+### Pre-commit hook
+
+`.githooks/pre-commit` scans the staged changes with `gitleaks`, so a secret is refused before it becomes a commit instead of only in the CI run after the push. Enable it once per clone:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+It needs `gitleaks` on the PATH; without it the hook warns and lets the commit through, so CI is still the backstop. `git commit --no-verify` skips it for a single commit. Findings are redacted — rule, file and line, never the value — and the scan is `--staged`, so only what the commit would add is read.
+
 ## System updates
 
 Menu → **Updates** (or `Extras → System updates`):

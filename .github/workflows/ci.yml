@@ -46,11 +46,11 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: bash -n (sintaxe)
-        run: bash -n sshield.sh install.sh sshield_selftest.sh
+        run: bash -n sshield.sh install.sh sshield_selftest.sh .githooks/pre-commit
 
       # bloqueante: o código está limpo a --severity=warning
       - name: shellcheck
-        run: shellcheck -x --severity=warning --format=gcc sshield.sh install.sh sshield_selftest.sh
+        run: shellcheck -x --severity=warning --format=gcc sshield.sh install.sh sshield_selftest.sh .githooks/pre-commit
 
       - name: Confirm installer release pin
         shell: bash

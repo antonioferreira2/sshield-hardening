@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Pre-commit: refuse a commit that stages a secret. Enable it once per clone:
+#   git config core.hooksPath .githooks
+# Skip it for one commit with `git commit --no-verify`. The scan is --staged, so
+# only what this commit would add is read; --redact prints the rule, the file and
+# the line, never the value.
+
+set -euo pipefail
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "pre-commit: gitleaks not installed — scan skipped, CI still reads the history." >&2
+  exit 0
+fi
+
+# 'gitleaks protect --staged' up to 8.18, 'gitleaks git --staged' from 8.19.
+if gitleaks git --help 2>/dev/null | grep -q -- '--staged'; then
+  scan=(gitleaks git --staged)
+else
+  scan=(gitleaks protect --staged)
+fi
+
+if ! "${scan[@]}" --no-banner --redact --exit-code 1; then
+  cat >&2 <<'EOS'
+
+pre-commit: gitleaks refused the staged changes; the commit was blocked.
+
+  Remove the value and stage again. If it already reached a commit, rotate it:
+  deleting the line does not remove it from the history. A false positive goes in
+  the gitleaks configuration, not through --no-verify.
+EOS
+  exit 1
+fi

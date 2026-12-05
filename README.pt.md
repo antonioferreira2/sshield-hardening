@@ -153,6 +153,16 @@ bash .github/scripts/run-selftest-in-container.sh rocky9
 
 Descarrega o `jrei/systemd-ubuntu:<versão>` para as versões de Ubuntu e o `geerlingguy/docker-rockylinux9-ansible` (com recurso a `rockylinux:9`) para o `rocky9`, precisa de um daemon Docker utilizável, grava os logs em `ci-logs/<versão>/` (ignorado pelo git) e sai com código diferente de zero quando o self-test reporta falhas.
 
+### Hook de pré-commit
+
+O `.githooks/pre-commit` varre as alterações em stage com o `gitleaks`, por isso um segredo é recusado antes de se tornar commit, em vez de só na corrida de CI depois do push. Ativa-o uma vez por clone:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+Precisa do `gitleaks` no PATH; sem ele o hook avisa e deixa o commit passar, e o CI continua a ser a rede de segurança. `git commit --no-verify` salta o hook num único commit. Os resultados vêm redigidos — regra, ficheiro e linha, nunca o valor — e a varredura é `--staged`, logo só lê o que o commit acrescentaria.
+
 ## Atualizações do sistema
 
 Menu → **Atualizações** (ou `Extras → Atualizações do sistema`):
