@@ -207,6 +207,9 @@ _msg err_sim "A opção --sim-distro só funciona com --dry-run" \
 _msg err_interval "A opção --interval precisa de um número inteiro entre %s e %s (recebi: %s)" \
   "Option --interval needs an integer between %s and %s (got: %s)" \
   "L'option --interval attend un entier entre %s et %s (reçu : %s)" "La opción --interval necesita un entero entre %s y %s (recibido: %s)"
+_msg err_guard_dir "A opção --restore-guard precisa do caminho do snapshot (ex.: /var/backups/sshield/2026-01-01-120000)" \
+  "Option --restore-guard needs the snapshot path (e.g. /var/backups/sshield/2026-01-01-120000)" \
+  "L'option --restore-guard attend le chemin du snapshot (ex. : /var/backups/sshield/2026-01-01-120000)" "La opción --restore-guard necesita la ruta del snapshot (ej.: /var/backups/sshield/2026-01-01-120000)"
 _msg need_root_text "Este script altera a configuração do SSH e as regras da firewall.\nCorre assim:\n\n    sudo ./sshield.sh" \
   "This script changes SSH configuration and firewall rules.\nRun it like this:\n\n    sudo ./sshield.sh" \
   "Ce script modifie la configuration SSH et les règles du pare-feu.\nLancez-le ainsi :\n\n    sudo ./sshield.sh" "Este script cambia la configuración de SSH y las reglas del cortafuegos.\nEjecútalo así:\n\n    sudo ./sshield.sh"
@@ -3902,7 +3905,13 @@ parse_args() {
       --sim-distro=*|--sim=*) SIM_DISTRO="$(printf '%s' "${1#*=}" | tr 'A-Z' 'a-z')";;
       --vectors) VECTORS_ONLY=true;;
       --cancel-guard) GUARD_CANCEL=true;;
-      --restore-guard) shift; GUARD_RESTORE="${1:-}";;
+      --restore-guard)
+        shift
+        if [ -z "${1:-}" ] || [ "${1#-}" != "$1" ]; then
+          printf '%s\n' "$(t err_guard_dir)" >&2
+          exit 2
+        fi
+        GUARD_RESTORE="$1";;
       --lang) shift; UI_LANG="${1:-en}";;
       --lang=*) UI_LANG="${1#*=}";;
       --pt|--portugues) UI_LANG="pt";;
