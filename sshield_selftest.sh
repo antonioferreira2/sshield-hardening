@@ -409,6 +409,31 @@ else
 fi
 rm -rf "$SV_TMP"
 
+# ------------------------------- 5c. fw_has_rule vê a rich rule --------------
+# Correm o fw_has_rule real de sshield.sh. Quando o fw_limit converte a porta
+# numa rich rule, o firewalld deixa de a listar como porta solta: se a função
+# só perguntar pela porta, o --status avisa em falso e o passo da porta volta
+# a abrir a porta sem limite.
+if firewalld_on; then
+  h1 "5c. fw_has_rule reconhece a rich rule do firewalld"
+  FW_TMP="$(mktemp -d)"
+  {
+    printf 'DRY_RUN=false\nFIREWALL=firewalld\n'
+    sed -n '/^fw_has_limited_rule()/,/^}/p; /^fw_has_rule()/,/^}/p' "$SSHIELD"
+  } > "$FW_TMP/lib.sh"
+  if (. "$FW_TMP/lib.sh"; fw_has_rule "$SSH_PORT"); then
+    ok "fw_has_rule aceita a rich rule com limite para $SSH_PORT"
+  else
+    bad "fw_has_rule não vê a rich rule de $SSH_PORT (a porta está aberta mas o script diz que não)"
+  fi
+  if (. "$FW_TMP/lib.sh"; fw_has_rule 65022); then
+    bad "fw_has_rule disse que a porta 65022 tem regra (deve recusar uma porta sem regra)"
+  else
+    ok "fw_has_rule recusa uma porta sem regra (65022)"
+  fi
+  rm -rf "$FW_TMP"
+fi
+
 # ------------------------------------- 6. root e chaves (menus 5 e 6) ---------
 h1 "6. Root e chaves (menus 5 e 6)"
 if $WITH_LOCKDOWN; then

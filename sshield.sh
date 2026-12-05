@@ -207,9 +207,9 @@ _msg err_sim "A opção --sim-distro só funciona com --dry-run" \
 _msg err_interval "A opção --interval precisa de um número inteiro entre %s e %s (recebi: %s)" \
   "Option --interval needs an integer between %s and %s (got: %s)" \
   "L'option --interval attend un entier entre %s et %s (reçu : %s)" "La opción --interval necesita un entero entre %s y %s (recibido: %s)"
-_msg err_guard_dir "A opção --restore-guard precisa do caminho do snapshot (ex.: /var/backups/sshield/2026-01-01-120000)" \
-  "Option --restore-guard needs the snapshot path (e.g. /var/backups/sshield/2026-01-01-120000)" \
-  "L'option --restore-guard attend le chemin du snapshot (ex. : /var/backups/sshield/2026-01-01-120000)" "La opción --restore-guard necesita la ruta del snapshot (ej.: /var/backups/sshield/2026-01-01-120000)"
+_msg err_guard_dir "A opção --restore-guard precisa do caminho de um snapshot existente (uma pasta com sshd_config, ex.: /var/backups/sshield/2026-01-01-120000)" \
+  "Option --restore-guard needs an existing snapshot path (a folder with sshd_config, e.g. /var/backups/sshield/2026-01-01-120000)" \
+  "L'option --restore-guard attend le chemin d'un snapshot existant (un dossier avec sshd_config, ex. : /var/backups/sshield/2026-01-01-120000)" "La opción --restore-guard necesita la ruta de un snapshot existente (una carpeta con sshd_config, ej.: /var/backups/sshield/2026-01-01-120000)"
 _msg need_root_text "Este script altera a configuração do SSH e as regras da firewall.\nCorre assim:\n\n    sudo ./sshield.sh" \
   "This script changes SSH configuration and firewall rules.\nRun it like this:\n\n    sudo ./sshield.sh" \
   "Ce script modifie la configuration SSH et les règles du pare-feu.\nLancez-le ainsi :\n\n    sudo ./sshield.sh" "Este script cambia la configuración de SSH y las reglas del cortafuegos.\nEjecútalo así:\n\n    sudo ./sshield.sh"
@@ -1620,9 +1620,25 @@ guard_cancel() { # [unidade]
   log "guarda cancelada: $unit"
 }
 
+# Um snapshot do SSHield é uma pasta com a cópia do sshd_config dentro.
+is_snapshot_dir() { [ -d "${1:-}" ] && [ -f "$1/sshd_config" ]; }
+
 # Executado pela unidade temporária: repõe o snapshot e volta a abrir a 22.
 restore_guard() { # dir
-  local dir="$1" out rc=0
+  local dir="${1:-}" out rc=0
+  # Sem esta verificação um caminho qualquer que exista (ex.: /tmp) "repunha"
+  # nada e o script anunciava sucesso.
+  if ! is_snapshot_dir "$dir"; then
+    printf '%s\n' "$(t err_guard_dir)" >&2
+    return 2
+  fi
+  # A reposição escreve em /etc/ssh: sem root falharia a meio, por isso o
+  # pedido de sudo vem antes de tocar em qualquer ficheiro. (Também é o que
+  # torna a verificação acima fiável: /var/backups/sshield é 0700 do root.)
+  if ! $DRY_RUN && [ "$(id -u)" -ne 0 ]; then
+    printf '%s\n' "$(t need_root_t)" "$(t need_root_text)" >&2
+    return 1
+  fi
   log "guarda: disparada, repondo $dir"
   if ! restore_snapshot "$dir"; then
     log "guarda: falhou a reposição de $dir"
@@ -1742,6 +1758,20 @@ fw_active() {
   esac
 }
 
+# A regra que fw_limit cria (rich rule com limite). O firewalld deixa de
+# listar a porta solta quando ela é convertida numa rich rule, por isso a
+# query à porta não chega: sem isto o --status acusa em falso e o passo da
+# porta volta a abrir a porta sem limite.
+fw_has_limited_rule() { # port
+  local p="$1" rule
+  rule="rule family=ipv4 port port=$p protocol=tcp limit value=6/m accept"
+  firewall-cmd --quiet --permanent --query-rich-rule="$rule" >/dev/null 2>&1 && return 0
+  # firewalld antigo não conhece --query-rich-rule: comparar o texto listado
+  # (os atributos aparecem entre aspas em --list-rich-rules)
+  firewall-cmd --permanent --list-rich-rules 2>/dev/null \
+    | grep -qE "port port=\"?$p\"?[[:space:]].*limit value=\"?6/m\"?"
+}
+
 fw_has_rule() { # port
   local p="$1"
   case "$FIREWALL" in
@@ -1750,6 +1780,7 @@ fw_has_rule() { # port
       if $DRY_RUN; then return 1; fi
       firewall-cmd --quiet --query-port="$p/tcp" >/dev/null 2>&1 && return 0
       firewall-cmd --quiet --permanent --query-port="$p/tcp" >/dev/null 2>&1 && return 0
+      fw_has_limited_rule "$p" && return 0
       [ "$p" = "22" ] && firewall-cmd --quiet --query-service=ssh >/dev/null 2>&1 && return 0
       return 1;;
     *) return 1;;
@@ -3907,6 +3938,8 @@ parse_args() {
       --cancel-guard) GUARD_CANCEL=true;;
       --restore-guard)
         shift
+        # aqui só se confirma que veio um valor (e não outra opção); o caminho
+        # em si é validado em restore_guard, já depois do log
         if [ -z "${1:-}" ] || [ "${1#-}" != "$1" ]; then
           printf '%s\n' "$(t err_guard_dir)" >&2
           exit 2

@@ -1,10 +1,10 @@
 name: CI
 
-# Lint and the full self-test on every push/PR: bash -n, shellcheck and
-# sshield_selftest.sh inside throwaway systemd containers — Ubuntu 22.04
-# (ssh.service), Ubuntu 24.04 (ssh.socket) and Rocky 9 (dnf, firewalld and
-# SELinux tooling, instead of the --sim-distro shortcut). Nothing runs against
-# a real server.
+# Secret scan, lint and the full self-test on every push/PR: gitleaks over the
+# whole history, then bash -n and shellcheck, then sshield_selftest.sh inside
+# throwaway systemd containers — Ubuntu 22.04 (ssh.service), Ubuntu 24.04
+# (ssh.socket) and Rocky 9 (dnf, firewalld and SELinux tooling, instead of the
+# --sim-distro shortcut). Nothing runs against a real server.
 
 on:
   push:
@@ -20,6 +20,24 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  secrets:
+    name: segredos (gitleaks)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # conta o histórico todo: um segredo apagado num commit seguinte
+          # continua a estar no repositório
+          fetch-depth: 0
+
+      # --redact: se encontrar algo, o log mostra a regra e o ficheiro, nunca
+      # o valor. Sai com 1 e falha o job.
+      - name: Varrer o histórico com gitleaks
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:latest \
+            git /repo --no-banner --redact --exit-code 1 --log-opts=--all
+
   lint:
     name: bash -n + shellcheck
     runs-on: ubuntu-22.04

@@ -39,6 +39,10 @@ id_ed25519*
 # logs do CI quando o self-test corre localmente (ci-logs/<versao>/)
 /ci-logs/
 
+# pastas de ferramentas (anexos e metadados locais)
+.cloud-attachments/
+.freebuff/
+
 # lixo de sistema operativo
 .DS_Store
 Thumbs.db

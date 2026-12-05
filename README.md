@@ -114,16 +114,17 @@ On start-up it detects the distribution from `/etc/os-release` and adapts menus,
 - **RHEL family** (RHEL, CentOS Stream, AlmaLinux, Rocky, Fedora, Oracle Linux): `dnf` (or `yum`), `firewalld`, SELinux (`semanage port -a -t ssh_port_t`), `dnf-automatic`/`yum-cron`.
 - Only the extras that make sense are shown: firewall when one exists (or can be installed), SELinux only when it is active.
 
-Validated on **Ubuntu 22.04** and in `--dry-run` with `--sim-distro` for AlmaLinux/Rocky and Debian. On other distributions it warns and changes nothing.
+Validated on **Ubuntu 22.04** and **Rocky 9**: the self-test runs in CI on real disposable containers for both, with socket-activated SSH on Ubuntu 24.04 and with real `dnf`, `firewalld` and SELinux tooling on Rocky 9 (no `--sim-distro`). Debian has only been exercised in `--dry-run` with `--sim-distro`. On other distributions it warns and changes nothing.
 
-> **Honest note:** `bash -n` and `shellcheck` clean, `--dry-run` on a real Ubuntu 22.04 server, and `sshield_selftest.sh` passing end to end in disposable systemd containers (Ubuntu 22.04 with `ssh.service`, 24.04 with `ssh.socket`) and in CI. It has never been applied for real to a production server: closing port 22 and the lockdown step have only run in throwaway containers, so try it on a VM first.
+> **Honest note:** `bash -n` and `shellcheck` clean, `--dry-run` on a real Ubuntu 22.04 server, and `sshield_selftest.sh` passing end to end in disposable systemd containers (Ubuntu 22.04 with `ssh.service`, 24.04 with `ssh.socket`, Rocky 9 with `dnf` and `firewalld`) and in CI. It has never been applied for real to a production server: closing port 22 and the lockdown step have only run in throwaway containers, so try it on a VM first.
 
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs on every push to `main` and on pull requests:
 
+- `gitleaks` over the whole history (blocking; anything it finds is printed with the value redacted).
 - `bash -n` and `shellcheck -x --severity=warning` on `sshield.sh`, `install.sh` and `sshield_selftest.sh` (both blocking).
-- `sshield_selftest.sh --with-lockdown` inside throwaway systemd containers: **Ubuntu 22.04** with `ssh.service` and **Ubuntu 24.04** with `ssh.socket` (socket activation; the job fails if the socket is not active).
+- `sshield_selftest.sh --with-lockdown` inside throwaway systemd containers: **Ubuntu 22.04** with `ssh.service` and **Ubuntu 24.04** with `ssh.socket` (socket activation; the job fails if the socket is not active), plus a separate **Rocky 9** job that exercises `dnf`, `firewalld` and SELinux for real instead of relying on `--sim-distro`.
 
 Nothing runs against a real server: the repository is mounted read-only in the container and the transcript is uploaded as a build artifact.
 
@@ -132,9 +133,10 @@ To run the same self-test locally with Docker (it does not touch your machine):
 ```bash
 bash .github/scripts/run-selftest-in-container.sh 22.04
 bash .github/scripts/run-selftest-in-container.sh 24.04
+bash .github/scripts/run-selftest-in-container.sh rocky9
 ```
 
-It pulls `jrei/systemd-ubuntu:<version>` (with a fallback image), needs a Docker daemon you can use, writes the logs to `ci-logs/<version>/` (git-ignored) and exits non-zero when the self-test reports failures.
+It pulls `jrei/systemd-ubuntu:<version>` for the Ubuntu versions and `geerlingguy/docker-rockylinux9-ansible` (falling back to `rockylinux:9`) for `rocky9`, needs a Docker daemon you can use, writes the logs to `ci-logs/<version>/` (git-ignored) and exits non-zero when the self-test reports failures.
 
 ## System updates
 
@@ -162,7 +164,7 @@ The console, as it looks in a throwaway Ubuntu 24.04 container (read-only runs; 
 
 ![Escalation vectors](screenshots/03-vectors.png)
 
-Self-test summary — `sshield_selftest.sh --with-lockdown` in the same container: 48 checks passed, 0 failed.
+Self-test summary — `sshield_selftest.sh --with-lockdown` in the same container. The number of checks depends on the distribution (the RHEL family runs a few extra firewall ones), so the criterion is the outcome, not the total: every check must pass and none may fail.
 
 ![Self-test summary](screenshots/04-selftest.png)
 

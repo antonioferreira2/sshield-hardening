@@ -126,16 +126,17 @@ Ao arrancar, deteta a distribuição em `/etc/os-release` e adapta menus, mensag
 - **Família RHEL** (RHEL, CentOS Stream, AlmaLinux, Rocky, Fedora, Oracle Linux): `dnf` (ou `yum`), `firewalld`, SELinux (`semanage port -a -t ssh_port_t`), `dnf-automatic`/`yum-cron`.
 - Só aparecem no menu os extras que fazem sentido: firewall apenas se existir (ou para instalar), SELinux apenas quando está ativo.
 
-Validado em **Ubuntu 22.04** e em modo `--dry-run` com `--sim-distro` para AlmaLinux/Rocky e Debian. Noutras distribuições avisa e não altera nada.
+Validado em **Ubuntu 22.04** e em **Rocky 9**: o self-test corre no CI em contentores descartáveis reais para os dois, com SSH ativado por socket no Ubuntu 24.04 e com `dnf`, `firewalld` e ferramentas SELinux a sério no Rocky 9 (sem `--sim-distro`). O Debian só foi exercitado em `--dry-run` com `--sim-distro`. Noutras distribuições avisa e não altera nada.
 
-> **Nota honesta:** `bash -n` e `shellcheck` limpos, `--dry-run` num servidor Ubuntu 22.04 real e `sshield_selftest.sh` a passar de ponta a ponta em contentores systemd descartáveis (Ubuntu 22.04 com `ssh.service`, 24.04 com `ssh.socket`) e no CI. Nunca foi aplicado a sério num servidor de produção: fechar a porta 22 e o lockdown só correram em contentores descartáveis — testa primeiro numa VM.
+> **Nota honesta:** `bash -n` e `shellcheck` limpos, `--dry-run` num servidor Ubuntu 22.04 real e `sshield_selftest.sh` a passar de ponta a ponta em contentores systemd descartáveis (Ubuntu 22.04 com `ssh.service`, 24.04 com `ssh.socket`, Rocky 9 com `dnf` e `firewalld`) e no CI. Nunca foi aplicado a sério num servidor de produção: fechar a porta 22 e o lockdown só correram em contentores descartáveis — testa primeiro numa VM.
 
 ## Integração contínua
 
 O `.github/workflows/ci.yml` corre em cada push para `main` e em pull requests:
 
+- `gitleaks` sobre o histórico completo (bloqueante; o que encontrar aparece com o valor censurado).
 - `bash -n` e `shellcheck -x --severity=warning` sobre `sshield.sh`, `install.sh` e `sshield_selftest.sh` (ambos bloqueantes).
-- `sshield_selftest.sh --with-lockdown` em contentores systemd descartáveis: **Ubuntu 22.04** com `ssh.service` e **Ubuntu 24.04** com `ssh.socket` (socket activation; o job falha se o socket não estiver ativo).
+- `sshield_selftest.sh --with-lockdown` em contentores systemd descartáveis: **Ubuntu 22.04** com `ssh.service` e **Ubuntu 24.04** com `ssh.socket` (socket activation; o job falha se o socket não estiver ativo), mais um job separado de **Rocky 9** que exercita `dnf`, `firewalld` e SELinux a sério em vez de depender de `--sim-distro`.
 
 Nada corre contra um servidor real: o repositório é montado só de leitura no contentor e o transcript sobe como artefacto do build.
 
@@ -144,9 +145,10 @@ Para correr o mesmo self-test localmente com Docker (não toca na tua máquina):
 ```bash
 bash .github/scripts/run-selftest-in-container.sh 22.04
 bash .github/scripts/run-selftest-in-container.sh 24.04
+bash .github/scripts/run-selftest-in-container.sh rocky9
 ```
 
-Descarrega o `jrei/systemd-ubuntu:<versão>` (com imagem de recurso), precisa de um daemon Docker utilizável, grava os logs em `ci-logs/<versão>/` (ignorado pelo git) e sai com código diferente de zero quando o self-test reporta falhas.
+Descarrega o `jrei/systemd-ubuntu:<versão>` para as versões de Ubuntu e o `geerlingguy/docker-rockylinux9-ansible` (com recurso a `rockylinux:9`) para o `rocky9`, precisa de um daemon Docker utilizável, grava os logs em `ci-logs/<versão>/` (ignorado pelo git) e sai com código diferente de zero quando o self-test reporta falhas.
 
 ## Atualizações do sistema
 
@@ -174,7 +176,7 @@ A consola, como aparece num contentor Ubuntu 24.04 descartável (execuções só
 
 ![Vectores de escalada](screenshots/03-vectors.png)
 
-Resumo do self-test — `sshield_selftest.sh --with-lockdown` no mesmo contentor: 48 verificações passaram, 0 falharam.
+Resumo do self-test — `sshield_selftest.sh --with-lockdown` no mesmo contentor. O número de verificações depende da distribuição (a família RHEL corre mais algumas de firewall), por isso o critério é o resultado, não o total: todas têm de passar e nenhuma pode falhar.
 
 ![Resumo do self-test](screenshots/04-selftest.png)
 
