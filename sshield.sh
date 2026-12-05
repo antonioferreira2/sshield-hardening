@@ -705,12 +705,29 @@ ensure_dirs() {
   chmod 700 "$BACKUP_DIR" 2>/dev/null || true
 }
 
+# Cria (e imprime) uma pasta de snapshot que ainda não exista: dois passos
+# seguidos no mesmo segundo não podem partilhar a mesma pasta, senão a segunda
+# cópia caía dentro da primeira (sshd_config.d/sshd_config.d).
+new_snapshot_dir() { # prefixo (opcional)
+  local prefix="${1:-}" stamp base n=1
+  stamp="$(date '+%Y%m%d-%H%M%S')"
+  base="$BACKUP_DIR/$prefix$stamp"
+  while [ -e "$base" ]; do n=$(( n + 1 )); base="$BACKUP_DIR/$prefix$stamp-$n"; done
+  mkdir -p "$base" || return 1
+  printf '%s\n' "$base"
+}
+
 # Copia o estado atual: sshd_config, sshd_config.d inteiro e override do socket.
 snapshot() { # dir
   local dir="$1"
   mkdir -p "$dir" || return 1
   if [ -f "$SSHD_CONFIG" ]; then cp -a "$SSHD_CONFIG" "$dir/sshd_config" || return 1; fi
-  if [ -d "$DROPIN_DIR" ]; then cp -a "$DROPIN_DIR" "$dir/sshd_config.d" || return 1; fi
+  if [ -d "$DROPIN_DIR" ]; then
+    # copiar o CONTEÚDO, não a pasta: com o destino já criado, 'cp -a origem
+    # destino' aninhava a pasta dentro dela própria
+    mkdir -p "$dir/sshd_config.d" || return 1
+    cp -a "$DROPIN_DIR/." "$dir/sshd_config.d/" || return 1
+  fi
   if [ -f "$SOCKET_CONF" ]; then cp -a "$SOCKET_CONF" "$dir/99-sshield.socket.conf" || return 1; fi
   return 0
 }
@@ -718,7 +735,7 @@ snapshot() { # dir
 ensure_backup() {
   if [ -n "$BK_DIR" ] && [ -d "$BK_DIR" ]; then return 0; fi
   local dir
-  dir="$BACKUP_DIR/$(date '+%Y%m%d-%H%M%S')"
+  dir="$(new_snapshot_dir)" || return 1
   if ! snapshot "$dir"; then rm -rf "$dir"; return 1; fi
   BK_DIR="$dir"
   printf '%s\n' "$(basename "$dir")" > "$BACKUP_DIR/latest" 2>/dev/null || true
@@ -732,7 +749,13 @@ restore_snapshot() { # dir
   if [ -f "$dir/sshd_config" ]; then cp -a "$dir/sshd_config" "$SSHD_CONFIG" || rc=1; fi
   if [ -d "$dir/sshd_config.d" ]; then
     mkdir -p "$DROPIN_DIR" || return 1
-    cp -a "$dir/sshd_config.d/." "$DROPIN_DIR/" || rc=1
+    # só ficheiros: um snapshot antigo com sshd_config.d aninhado não volta a
+    # espalhar essa pasta por /etc/ssh
+    local f
+    for f in "$dir/sshd_config.d"/*; do
+      [ -f "$f" ] || continue
+      cp -a "$f" "$DROPIN_DIR/" || rc=1
+    done
     # um drop-in criado depois do snapshot não deve sobreviver ao restore
     [ -f "$dir/sshd_config.d/$(basename "$DROPIN")" ] || rm -f "$DROPIN"
   fi
@@ -1726,7 +1749,7 @@ undo_all() {
 
   # guarda o estado atual, para não perder edições feitas depois do backup
   local pre
-  pre="$BACKUP_DIR/pre-undo-$(date '+%Y%m%d-%H%M%S')"
+  if ! pre="$(new_snapshot_dir pre-undo-)"; then ui_msgbox "$(t undo_title)" "$(t s_backup_err)"; return 1; fi
   if ! snapshot "$pre"; then ui_msgbox "$(t undo_title)" "$(t s_backup_err)"; return 1; fi
   if ! restore_snapshot "$bk"; then ui_msgbox "$(t undo_title)" "$(t s_rollback_fail "$bk" "$LOGFILE")"; return 1; fi
 

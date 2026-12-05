@@ -13,7 +13,8 @@
 #       autenticação por password; por omissão fica de fora para não arriscar
 #       fechar-te fora do servidor)
 #    7. menu 9  Fechar 22          → só com --with-close22
-#    8. menu 11 Desfazer           → confirma reposição byte a byte
+#    8. menu Desfazer              → confirma reposição byte a byte
+#       (as posições do menu são lidas do sshield.sh, não fixadas aqui)
 #    9. limpeza: remove o que o teste criou e volta ao estado inicial
 #
 #  Uso:   sudo bash sshield_selftest.sh
@@ -83,6 +84,22 @@ ufw_has()      { ufw status 2>/dev/null | grep -qE "(^|[^0-9])$1/tcp"; }
 socket_mode()  { systemctl is-active --quiet ssh.socket 2>/dev/null; }
 sshd_ok()      { sshd -t 2>/dev/null; }
 
+# Posição de uma opção no menu principal, lida do próprio sshield.sh: a lista
+# muda quando entram passos novos, por isso nada de números à mão.
+menu_index() { # <chave>  ex.: undo, port, close22
+  awk '/^main_menu\(\) \{/,/^\}/' "$SSHIELD" \
+    | grep -oE '^[[:space:]]*"[a-z0-9]+\|' \
+    | sed 's/[^a-z0-9]//g' \
+    | grep -nx -- "$1" \
+    | cut -d: -f1
+}
+menu_or_die() { # <chave>
+  local n
+  n="$(menu_index "$1")"
+  [ -n "$n" ] || die "não encontrei a opção '$1' no menu principal de $SSHIELD"
+  printf '%s' "$n"
+}
+
 # Conduz uma opção do menu: drive <opção> [respostas dos prompts, por ordem]
 # Quando o stdin não é um tty, o pause() dos msgbox devolve logo — só as
 # confirmações (sim/não, onde '' vale sim) e os ui_input consomem linhas.
@@ -125,6 +142,13 @@ PORT_PRE="$(eff Port)"; PORT_PRE="${PORT_PRE:-22}"
 SOCKET_PRE=no;  [ -f "$SOCKET_CONF" ] && SOCKET_PRE=yes
 UFW_PRE=no;     ufw_active && UFW_PRE=yes
 RULE2222_PRE=no; ufw_has "$SSH_PORT" && RULE2222_PRE=yes
+M_BACKUP="$(menu_or_die backup)"
+M_PORT="$(menu_or_die port)"
+M_ROOT="$(menu_or_die root)"
+M_KEYS="$(menu_or_die keys)"
+M_VALIDATE="$(menu_or_die validate)"
+M_CLOSE22="$(menu_or_die close22)"
+M_UNDO="$(menu_or_die undo)"
 BK_COUNT_PRE="$(ls -1d "$BACKUP_DIR"/2* 2>/dev/null | wc -l)"
 LATEST_PRE=absent
 [ -f "$BACKUP_DIR/latest" ] && LATEST_PRE="$(cat "$BACKUP_DIR/latest" 2>/dev/null)"
@@ -171,8 +195,8 @@ rm -f /tmp/sshield-mon.$$
   && ok "--monitor não alterou a configuração" || bad "--monitor alterou ficheiros"
 
 # ------------------------------------------------ 3. backup (menu 3) ----------
-h1 "3. Backup (menu 3)"
-drive 3 "s" >/dev/null
+h1 "3. Backup (menu $M_BACKUP)"
+drive "$M_BACKUP" "s" >/dev/null
 BK_NOW="$(ls -1d "$BACKUP_DIR"/2* 2>/dev/null | wc -l)"
 [ "$BK_NOW" -gt "$BK_COUNT_PRE" ] && ok "novo snapshot criado em $BACKUP_DIR" || bad "não apareceu snapshot novo"
 [ -f "$BACKUP_DIR/latest" ] && ok "ficheiro 'latest' presente" || bad "'latest' não foi escrito"
@@ -180,19 +204,24 @@ BK_LAST="$BACKUP_DIR/$(cat "$BACKUP_DIR/latest" 2>/dev/null)"
 [ -f "$BK_LAST/sshd_config" ] && cmp -s "$BK_LAST/sshd_config" "$SSHD_CONFIG" \
   && ok "snapshot tem cópia fiel do sshd_config" || bad "snapshot sem cópia do sshd_config"
 [ -d "$BK_LAST/sshd_config.d" ] && ok "snapshot inclui sshd_config.d/" || bad "snapshot sem sshd_config.d/"
+
 [ -f "$DROPIN" ] && ok "drop-in 99-hardening.conf criado" || bad "drop-in não foi criado"
 sshd_ok && ok "sshd -t continua válido" || bad "sshd -t falhou após o backup"
 [ "$(eff Port)" = "$PORT_PRE" ] && ok "porta ainda $PORT_PRE (backup não mudou nada de rede)" || bad "a porta mudou no passo de backup"
 
 # ------------------------------------------------ 4. porta 2222 (menu 4) ------
-h1 "4. Porta 2222 (menu 4)"
-drive 4 "s" >/dev/null
+h1 "4. Porta 2222 (menu $M_PORT)"
+drive "$M_PORT" "s" >/dev/null
 grep -qE "^[[:space:]]*Port[[:space:]]+$SSH_PORT" "$DROPIN" 2>/dev/null \
   && ok "drop-in tem 'Port $SSH_PORT'" || bad "drop-in sem 'Port $SSH_PORT'"
 [ "$(eff Port)" = "$SSH_PORT" ] && ok "configuração efectiva: Port $SSH_PORT" || bad "Port efectiva = $(eff Port)"
 sshd_ok && ok "sshd -t válido depois da mudança" || bad "sshd -t falhou: o rollback devia ter actuado"
 listening "$SSH_PORT" && ok "SSH a escutar em $SSH_PORT" || bad "nada a escutar em $SSH_PORT"
 banner_ok "$SSH_PORT" && ok "banner SSH em $SSH_PORT (ligação real aceite)" || bad "sem banner SSH em $SSH_PORT"
+# regressão: dois backups no mesmo segundo não podem partilhar pasta
+nested="$(find "$BACKUP_DIR" -type d -path '*/sshd_config.d/sshd_config.d' 2>/dev/null)"
+[ -z "$nested" ] && ok "nenhum snapshot com sshd_config.d aninhado" \
+  || bad "snapshot com sshd_config.d aninhado: $(printf '%s' "$nested" | tr '\n' ' ')"
 if [ "$UFW_PRE" = yes ]; then
   ufw_has "$SSH_PORT" && ok "UFW tem regra para $SSH_PORT/tcp" || bad "UFW sem regra para $SSH_PORT/tcp"
 else
@@ -207,8 +236,8 @@ fi
 listening "$PORT_PRE" && warn "a porta $PORT_PRE ainda escuta (só fecha no menu 9)" || note "porta $PORT_PRE já não escuta"
 
 # ------------------------------------------------ 5. validar (menu 7) ---------
-h1 "5. Validar (menu 7)"
-drive 7 "s" >/dev/null
+h1 "5. Validar (menu $M_VALIDATE)"
+drive "$M_VALIDATE" "s" >/dev/null
 sshd_ok && ok "sshd -t válido após validar" || bad "sshd -t falhou após validar"
 listening "$SSH_PORT" && ok "SSH continua em $SSH_PORT após o reload" || bad "SSH deixou de escutar em $SSH_PORT"
 if [ "$UFW_PRE" = yes ]; then
@@ -218,8 +247,8 @@ fi
 # ------------------------------------- 6. root e chaves (menus 5 e 6) ---------
 h1 "6. Root e chaves (menus 5 e 6)"
 if $WITH_LOCKDOWN; then
-  drive 5 "s" >/dev/null
-  drive 6 "s" >/dev/null
+  drive "$M_ROOT" "s" >/dev/null
+  drive "$M_KEYS" "s" >/dev/null
   sshd_ok && ok "sshd -t válido após os passos de root/chaves" || bad "sshd -t falhou após root/chaves"
   grep -qiE 'recus|sem chave|no key' "$LOG" && note "o script recusou um passo por falta de chave (guarda activa)"
   note "aplicado: PermitRootLogin=$(eff PermitRootLogin) PasswordAuthentication=$(eff PasswordAuthentication)"
@@ -232,8 +261,8 @@ fi
 
 # ------------------------------------------------ 7. fechar 22 (menu 9) ------
 if $WITH_CLOSE22; then
-  h1 "7. Fechar porta $PORT_PRE (menu 9)"
-  drive 9 "$SSH_PORT" "s" >/dev/null
+  h1 "7. Fechar porta $PORT_PRE (menu $M_CLOSE22)"
+  drive "$M_CLOSE22" "$SSH_PORT" "s" >/dev/null
   listening "$PORT_PRE" && bad "porta $PORT_PRE continua aberta" || ok "porta $PORT_PRE fechada"
   listening "$SSH_PORT" && ok "SSH continua em $SSH_PORT" || bad "fechar $PORT_PRE derrubou também $SSH_PORT"
   if [ "$UFW_PRE" = yes ]; then
@@ -241,19 +270,19 @@ if $WITH_CLOSE22; then
     warn "regras de $PORT_PRE apagadas pelo SSHield não são repostas automaticamente; se precisares: ufw allow $PORT_PRE/tcp"
   fi
 else
-  h1 "7. Fechar porta $PORT_PRE (menu 9) — ignorado"
+  h1 "7. Fechar porta $PORT_PRE (menu $M_CLOSE22) — ignorado"
   note "não testado; corre com --with-close22 para o incluir"
 fi
 
 # ------------------------------------------------ 8. desfazer (menu 11) ------
-h1 "8. Desfazer (menu 11) — reposição"
+h1 "8. Desfazer (menu $M_UNDO) — reposição"
 if [ -d "$BK_LAST" ]; then
   note "o desfazer repõe o ÚLTIMO snapshot; aponto o 'latest' ao snapshot original do teste"
   printf '%s\n' "$(basename "$BK_LAST")" > "$BACKUP_DIR/latest"
 else
   warn "não há snapshot do passo 3; o desfazer vai usar o último que existir"
 fi
-drive 11 "s" >/dev/null
+drive "$M_UNDO" "s" >/dev/null
 [ "$(hash_cfg)" = "$CFG_HASH_PRE" ] && ok "sshd_config idêntico ao original (sha256)" || bad "sshd_config diferente do original"
 [ "$(dropins)" = "$DROPINS_PRE" ] && ok "sshd_config.d igual ao original: [${DROPINS_PRE}]" || bad "sshd_config.d ficou [$(dropins)]"
 [ "$SOCKET_PRE" = yes ] && { [ -f "$SOCKET_CONF" ] && ok "override do socket reposto" || bad "override do socket perdido"; } \
@@ -304,8 +333,8 @@ listening "$PORT_PRE" && ok "estado final: SSH em $PORT_PRE" || bad "estado fina
   printf '  - interface whiptail/dialog (aqui correu sempre em modo texto)\n'
   printf '  - Ubuntu/Debian diferentes desta distro, e servidores com nftables próprio\n'
   printf '  - a fraqueza conhecida do passo "fechar 22": remove regras UFW com "|| true"\n'
-  $WITH_CLOSE22   || printf '  - fechar a porta 22 (menu 9): corre com --with-close22\n'
-  $WITH_LOCKDOWN  || printf '  - root/chaves (menus 5 e 6): corre com --with-lockdown\n'
+  $WITH_CLOSE22   || printf '  - fechar a porta 22 (menu %s): corre com --with-close22\n' "$M_CLOSE22"
+  $WITH_LOCKDOWN  || printf '  - root/chaves (menus %s e %s): corre com --with-lockdown\n' "$M_ROOT" "$M_KEYS"
   printf '  - o menu 2 (aplicar tudo) nao foi corrido: faz o mesmo que os passos 3-7\n'
 } | tee -a "$LOG"
 
