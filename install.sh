@@ -3,18 +3,28 @@
 # is available to every user from any directory, or to ~/.local/bin/sshield
 # with --user (no root, that account only).
 #
-# Usage (from a cloned repository):
+# The repository is private, so there is no unauthenticated 'curl | sudo bash':
+# raw.githubusercontent.com answers 404 without credentials. Install from a
+# clone — this script then uses the sshield.sh beside it and needs no network:
+#
 #   sudo bash install.sh
 #   bash install.sh --user
-# Or straight from GitHub:
-#   curl -fsSL https://raw.githubusercontent.com/antonioferreira2/sshield-hardening/main/install.sh | sudo bash
+#
+# On a machine without a clone, copy both files (scp install.sh sshield.sh ...)
+# or let this script download sshield.sh with an authenticated gh session or a
+# token that can read the repository:
+#
+#   GH_TOKEN=... bash install.sh --user
 #
 # To uninstall: sudo rm -f /usr/local/bin/sshield
 #               rm -f ~/.local/bin/sshield
 
 set -euo pipefail
 
-REPO_RAW="https://raw.githubusercontent.com/antonioferreira2/sshield-hardening/main"
+REPO="antonioferreira2/sshield-hardening"
+BRANCH="main"
+REPO_RAW="https://raw.githubusercontent.com/$REPO/$BRANCH"
+API="https://api.github.com/repos/$REPO/contents"
 USER_INSTALL=false
 
 usage() {
@@ -23,6 +33,8 @@ Usage: bash install.sh [--user]
 
   (no flags)  installs to /usr/local/bin/sshield — needs root
   --user      installs to ~/.local/bin/sshield — no root, your account only
+
+Run it from the cloned repository; sshield.sh is taken from the same directory.
 EOS
 }
 
@@ -45,9 +57,33 @@ else
   fi
 fi
 
+# Downloads sshield.sh into $1. The repository is private: try the public raw
+# URL anyway (it works if the repository is ever opened up), then an
+# authenticated gh session, then a token with Contents: read.
+fetch_sshield() { # dest
+  local dest=$1 tok
+  if curl -fsSL "$REPO_RAW/sshield.sh" -o "$dest" 2>/dev/null && [ -s "$dest" ]; then
+    return 0
+  fi
+  if command -v gh >/dev/null 2>&1; then
+    if gh api -H "Accept: application/vnd.github.raw" \
+        "repos/$REPO/contents/sshield.sh?ref=$BRANCH" > "$dest" 2>/dev/null && [ -s "$dest" ]; then
+      return 0
+    fi
+  fi
+  tok="${GH_TOKEN:-${GITHUB_TOKEN:-}}"
+  if [ -n "$tok" ]; then
+    if curl -fsSL -H "Authorization: Bearer $tok" -H "Accept: application/vnd.github.raw" \
+        "$API/sshield.sh?ref=$BRANCH" -o "$dest" 2>/dev/null && [ -s "$dest" ]; then
+      return 0
+    fi
+  fi
+  return 1
+}
+
 # With 'curl | sudo bash' BASH_SOURCE is empty: nothing is local, so the script
-# is always downloaded from GitHub (avoids installing a sshield.sh left in the
-# current directory).
+# downloads sshield.sh instead of installing a sshield.sh left in the current
+# directory.
 SELF="${BASH_SOURCE[0]:-}"
 SRC_DIR=""
 if [ -n "$SELF" ]; then
@@ -60,7 +96,31 @@ else
   command -v curl >/dev/null 2>&1 || { echo "Error: curl not found." >&2; exit 1; }
   TMP="$(mktemp)"
   trap 'rm -f "$TMP"' EXIT
-  curl -fsSL "$REPO_RAW/sshield.sh" -o "$TMP"
+  if ! fetch_sshield "$TMP"; then
+    cat >&2 <<EOS
+Error: sshield.sh is not next to this installer and could not be downloaded.
+
+The repository ($REPO) is private, so raw.githubusercontent.com
+answers 404 without credentials. Any of these works:
+
+  1. Clone it and run this installer from the repository:
+       git clone git@github.com:$REPO.git
+       cd sshield-hardening && sudo bash install.sh
+     Without an SSH key: gh auth login && gh repo clone $REPO
+
+  2. Run the installer with an authenticated gh session or a token:
+       GH_TOKEN=... bash install.sh --user
+     (system-wide, sudo must preserve the variable: GH_TOKEN=... sudo -E bash install.sh)
+
+  3. Download sshield.sh yourself and put it next to this installer:
+       gh api -H 'Accept: application/vnd.github.raw' \\
+         repos/$REPO/contents/sshield.sh?ref=$BRANCH > sshield.sh
+
+  4. Copy both files from another machine:
+       scp install.sh sshield.sh you@server:/tmp/
+EOS
+    exit 1
+  fi
   SRC="$TMP"
 fi
 

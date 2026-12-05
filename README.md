@@ -20,19 +20,21 @@ A read-only **status** mode (✅/❌/⚠️) can be run from cron or CI with `--
 
 ## Install
 
-One line from GitHub — it goes to `/usr/local/bin/sshield` and is available to every user, from any directory:
+The repository is **private**, so there is no unauthenticated `curl | sudo bash`: `raw.githubusercontent.com` answers 404 without credentials. Install from a clone — the installer uses the `sshield.sh` beside it and needs no network:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/antonioferreira2/sshield-hardening/main/install.sh | sudo bash
+git clone git@github.com:antonioferreira2/sshield-hardening.git
+cd sshield-hardening
+sudo bash install.sh          # /usr/local/bin/sshield, for every user
 sshield --help
 ```
 
-Or from a cloned repository:
+No SSH key on this machine? Use the GitHub CLI, which also clones over HTTPS:
 
 ```bash
-git clone https://github.com/antonioferreira2/sshield-hardening.git
-cd sshield-hardening
-sudo bash install.sh
+gh auth login
+gh repo clone antonioferreira2/sshield-hardening
+cd sshield-hardening && sudo bash install.sh
 ```
 
 Without root, for your account only (goes to `~/.local/bin/sshield`, which `~/.profile` already puts on PATH):
@@ -40,6 +42,15 @@ Without root, for your account only (goes to `~/.local/bin/sshield`, which `~/.p
 ```bash
 bash install.sh --user
 ```
+
+Installing on a server you have not cloned to — copy both files; the installer takes the `sshield.sh` next to it:
+
+```bash
+scp install.sh sshield.sh you@server:/tmp/
+ssh you@server 'sudo bash /tmp/install.sh'
+```
+
+If you would rather not clone, `install.sh` also downloads `sshield.sh` itself when `GH_TOKEN` (a token with **Contents: read**) is set, or when `gh` is authenticated and you run it with `--user`; it explains these paths and fails cleanly if it cannot reach the repository.
 
 To uninstall: `sudo rm -f /usr/local/bin/sshield` (or `rm -f ~/.local/bin/sshield` for a `--user` install). No dependencies to install: it uses `whiptail` (or `dialog`) when available and falls back to a plain text menu.
 

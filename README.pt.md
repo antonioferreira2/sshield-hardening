@@ -30,19 +30,21 @@ Também tem um modo **verificar estado** (só leitura, ✅/❌/⚠️) que podes
 
 ## Instalação
 
-Uma linha, a partir do GitHub — fica em `/usr/local/bin/sshield` e passa a estar disponível para todos os utilizadores, em qualquer diretório:
+O repositório é **privado**, por isso não há `curl | sudo bash` anónimo: o `raw.githubusercontent.com` devolve 404 sem credenciais. Instala a partir de um clone — o instalador usa o `sshield.sh` ao lado e não precisa de rede:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/antonioferreira2/sshield-hardening/main/install.sh | sudo bash
+git clone git@github.com:antonioferreira2/sshield-hardening.git
+cd sshield-hardening
+sudo bash install.sh          # /usr/local/bin/sshield, para todos os utilizadores
 sshield --help
 ```
 
-Ou a partir do repositório clonado:
+Sem chave SSH nesta máquina? Usa a CLI do GitHub, que também clona por HTTPS:
 
 ```bash
-git clone https://github.com/antonioferreira2/sshield-hardening.git
-cd sshield-hardening
-sudo bash install.sh
+gh auth login
+gh repo clone antonioferreira2/sshield-hardening
+cd sshield-hardening && sudo bash install.sh
 ```
 
 Sem root, só para a tua conta (fica em `~/.local/bin/sshield`, que o `~/.profile` já põe no PATH):
@@ -50,6 +52,15 @@ Sem root, só para a tua conta (fica em `~/.local/bin/sshield`, que o `~/.profil
 ```bash
 bash install.sh --user
 ```
+
+Para instalar num servidor onde não tens o repositório clonado — copia os dois ficheiros; o instalador usa o `sshield.sh` que estiver ao lado:
+
+```bash
+scp install.sh sshield.sh utilizador@servidor:/tmp/
+ssh utilizador@servidor 'sudo bash /tmp/install.sh'
+```
+
+Se preferires não clonar, o `install.sh` também descarrega o `sshield.sh` sozinho quando `GH_TOKEN` (um token com **Contents: read**) está definido, ou quando o `gh` está autenticado e corres com `--user`; caso contrário explica estes caminhos e termina com um erro claro.
 
 Para desinstalar: `sudo rm -f /usr/local/bin/sshield` (ou `rm -f ~/.local/bin/sshield` numa instalação `--user`). Não há dependências a instalar: usa `whiptail` (ou `dialog`) se existirem e, caso contrário, um menu de texto simples.
 
