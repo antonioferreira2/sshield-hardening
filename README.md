@@ -56,7 +56,7 @@ sudo ./sshield.sh --version
 sudo ./sshield.sh --help
 ```
 
-The interface is **English by default**, with `pt`, `fr` and `es` selectable (`--lang` or option 14 in the menu, which cycles en → pt → fr → es). The vectors recap is translated into all four languages and the rest of the program into English and Portuguese; in `fr` and `es`, anything not yet translated falls back to English.
+The interface is **English by default**, with `pt`, `fr` and `es` selectable (`--lang` or option 14 in the menu, which cycles en → pt → fr → es). The menu, dialogs, status report, escalation audit and monitor are translated into all four languages, including the whiptail buttons; a string without a translation falls back to English.
 
 ## Live monitor
 

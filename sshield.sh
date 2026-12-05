@@ -106,339 +106,576 @@ t() {
 # -----------------------------------------------------------------------------
 # Textos / Texts
 # -----------------------------------------------------------------------------
-_msg menu_title "SSHield — Assistente SSH" "SSHield — SSH assistant"
+_msg menu_title "SSHield — Assistente SSH" "SSHield — SSH assistant" \
+  "SSHield — assistant SSH" "SSHield — asistente SSH"
 _msg menu_text "Utilizador: %s   |   Ficheiro: %s\nEscolhe uma opção. Nada é alterado sem confirmação." \
-  "User: %s   |   Config: %s\nPick an option. Nothing changes without confirmation."
+  "User: %s   |   Config: %s\nPick an option. Nothing changes without confirmation." \
+  "Utilisateur : %s   |   Fichier : %s\nChoisissez une option. Rien n'est modifié sans confirmation." "Usuario: %s   |   Fichero: %s\nElige una opción. Nada cambia sin confirmación."
 
-_msg m_status "Verificar estado (só lê)" "Check status (read-only)"
-_msg m_status_d "Relatório ✅/❌/⚠️ de todos os controlos" "✅/❌/⚠️ report of every control"
+_msg m_status "Verificar estado (só lê)" "Check status (read-only)" \
+  "Vérifier l'état (lecture seule)" "Comprobar estado (solo lectura)"
+_msg m_status_d "Relatório ✅/❌/⚠️ de todos os controlos" "✅/❌/⚠️ report of every control" \
+  "Rapport ✅/❌/⚠️ de tous les contrôles" "Informe ✅/❌/⚠️ de todos los controles"
 _msg m_vectors "Vectores de escalada (resumo)" "Escalation vectors (recap)" \
   "Vecteurs d'escalade (résumé)" "Vectores de escalada (resumen)"
 _msg m_vectors_d "Os seis vectores, com o estado de cada um" \
   "The six vectors, with each one's current state" \
   "Les six vecteurs, avec l'état de chacun" "Los seis vectores, con el estado de cada uno"
-_msg m_all "Aplicar tudo (guiado)" "Apply everything (guided)"
-_msg m_all_d "Executa os passos por ordem, a confirmar cada um" "Runs the steps in order, confirming each one"
-_msg m_backup "Backup + 99-hardening.conf" "Backup + 99-hardening.conf"
-_msg m_backup_d "Guarda o sshd_config e cria o ficheiro de endurecimento" "Saves sshd_config and creates the hardening file"
-_msg m_port "Mudar a porta para 2222" "Change the port to 2222"
-_msg m_port_d "Porta nova, com tratamento do ssh.socket" "New port, handling ssh.socket"
-_msg m_root "Desativar login de root" "Disable root login"
-_msg m_root_d "PermitRootLogin no" "PermitRootLogin no"
-_msg m_keys "Autenticação só por chave" "Key-only authentication"
-_msg m_keys_d "PasswordAuthentication no + KbdInteractive no" "PasswordAuthentication no + KbdInteractive no"
-_msg m_validate "Validar (sshd -t) + firewall 2222" "Validate (sshd -t) + firewall 2222"
-_msg m_validate_d "Sintaxe válida e rate-limit da porta nova" "Valid syntax and rate-limit on the new port"
-_msg m_verify "Verificar configuração ativa" "Check the active configuration"
-_msg m_verify_d "sshd -T e portas em escuta" "sshd -T and listening ports"
-_msg m_close22 "Fechar a porta 22" "Close port 22"
-_msg m_close22_d "Só depois de entrares pela 2222 numa 2.ª sessão" "Only after logging in on 2222 from a second session"
-_msg m_extras "Extras recomendados" "Recommended extras"
-_msg m_extras_d "Firewall, fail2ban, atualizações, afinação" "Firewall, fail2ban, updates, tuning"
-_msg m_undo "Desfazer (repor backup)" "Undo (restore backup)"
-_msg m_undo_d "Volta à configuração original" "Back to the original configuration"
+_msg m_all "Aplicar tudo (guiado)" "Apply everything (guided)" \
+  "Tout appliquer (guidé)" "Aplicar todo (guiado)"
+_msg m_all_d "Executa os passos por ordem, a confirmar cada um" "Runs the steps in order, confirming each one" \
+  "Exécute les étapes dans l'ordre, avec confirmation" "Ejecuta los pasos en orden, confirmando cada uno"
+_msg m_backup "Backup + 99-hardening.conf" "Backup + 99-hardening.conf" \
+  "Sauvegarde + 99-hardening.conf" "Copia + 99-hardening.conf"
+_msg m_backup_d "Guarda o sshd_config e cria o ficheiro de endurecimento" "Saves sshd_config and creates the hardening file" \
+  "Sauvegarde sshd_config et crée le fichier de durcissement" "Guarda sshd_config y crea el fichero de endurecimiento"
+_msg m_port "Mudar a porta para 2222" "Change the port to 2222" \
+  "Passer le port à 2222" "Cambiar el puerto a 2222"
+_msg m_port_d "Porta nova, com tratamento do ssh.socket" "New port, handling ssh.socket" \
+  "Nouveau port, avec gestion de ssh.socket" "Puerto nuevo, con gestión de ssh.socket"
+_msg m_root "Desativar login de root" "Disable root login" \
+  "Désactiver la connexion root" "Desactivar el login de root"
+_msg m_root_d "PermitRootLogin no" "PermitRootLogin no" \
+  "PermitRootLogin no" "PermitRootLogin no"
+_msg m_keys "Autenticação só por chave" "Key-only authentication" \
+  "Authentification par clé uniquement" "Autenticación solo con clave"
+_msg m_keys_d "PasswordAuthentication no + KbdInteractive no" "PasswordAuthentication no + KbdInteractive no" \
+  "PasswordAuthentication no + KbdInteractive no" "PasswordAuthentication no + KbdInteractive no"
+_msg m_validate "Validar (sshd -t) + firewall 2222" "Validate (sshd -t) + firewall 2222" \
+  "Valider (sshd -t) + pare-feu 2222" "Validar (sshd -t) + cortafuegos 2222"
+_msg m_validate_d "Sintaxe válida e rate-limit da porta nova" "Valid syntax and rate-limit on the new port" \
+  "Syntaxe valide et limite de débit sur le nouveau port" "Sintaxis válida y límite de tasa en el puerto nuevo"
+_msg m_verify "Verificar configuração ativa" "Check the active configuration" \
+  "Vérifier la configuration active" "Comprobar la configuración activa"
+_msg m_verify_d "sshd -T e portas em escuta" "sshd -T and listening ports" \
+  "sshd -T et ports en écoute" "sshd -T y puertos a la escucha"
+_msg m_close22 "Fechar a porta 22" "Close port 22" \
+  "Fermer le port 22" "Cerrar el puerto 22"
+_msg m_close22_d "Só depois de entrares pela 2222 numa 2.ª sessão" "Only after logging in on 2222 from a second session" \
+  "Seulement après une connexion sur 2222 en 2e session" "Solo tras entrar por el 2222 en una 2.ª sesión"
+_msg m_extras "Extras recomendados" "Recommended extras" \
+  "Extras recommandés" "Extras recomendados"
+_msg m_extras_d "Firewall, fail2ban, atualizações, afinação" "Firewall, fail2ban, updates, tuning" \
+  "Pare-feu, fail2ban, mises à jour, réglages" "Cortafuegos, fail2ban, actualizaciones, ajustes"
+_msg m_undo "Desfazer (repor backup)" "Undo (restore backup)" \
+  "Annuler (restaurer la sauvegarde)" "Deshacer (restaurar copia)"
+_msg m_undo_d "Volta à configuração original" "Back to the original configuration" \
+  "Retour à la configuration d'origine" "Vuelve a la configuración original"
 _msg m_lang "Idioma: English / português / français / español" \
   "Language: English / português / français / español" \
   "Langue : English / português / français / español" \
   "Idioma: English / português / français / español"
-_msg m_exit "Sair" "Exit"
-_msg m_exit_d "Fechar o SSHield" "Close SSHield"
+_msg m_exit "Sair" "Exit" \
+  "Quitter" "Salir"
+_msg m_exit_d "Fechar o SSHield" "Close SSHield" \
+  "Fermer SSHield" "Cerrar SSHield"
 
-_msg b_ok "OK" "OK"
-_msg b_continue "Continuar" "Continue"
+_msg b_ok "OK" "OK" \
+  "OK" "OK"
+_msg b_continue "Continuar" "Continue" \
+  "Continuer" "Continuar"
+_msg b_yes "Sim" "Yes" \
+  "Oui" "Sí"
+_msg b_no "Não" "No" \
+  "Non" "No"
+_msg b_cancel "Cancelar" "Cancel" \
+  "Annuler" "Cancelar"
+_msg b_y "S" "Y" \
+  "O" "S"
+_msg b_n "n" "n" \
+  "n" "n"
 
-_msg dry_title "Modo de simulação (--dry-run)" "Simulation mode (--dry-run)"
+_msg dry_title "Modo de simulação (--dry-run)" "Simulation mode (--dry-run)" \
+  "Mode simulation (--dry-run)" "Modo simulación (--dry-run)"
 _msg dry_text "Nada será alterado no sistema.\n\nOs ficheiros são escritos numa cópia temporária:\n%s\n\nO log da simulação fica em:\n%s" \
-  "Nothing on this system will be changed.\n\nFiles are written to a temporary copy:\n%s\n\nSimulation log:\n%s"
-_msg need_root_t "Precisas de sudo" "sudo is required"
+  "Nothing on this system will be changed.\n\nFiles are written to a temporary copy:\n%s\n\nSimulation log:\n%s" \
+  "Rien ne sera modifié sur le système.\n\nLes fichiers sont écrits dans une copie temporaire :\n%s\n\nLe journal de la simulation est dans :\n%s" "No se cambiará nada en el sistema.\n\nLos ficheros se escriben en una copia temporal:\n%s\n\nEl registro de la simulación está en:\n%s"
+_msg need_root_t "Precisas de sudo" "sudo is required" \
+  "sudo est requis" "Se necesita sudo"
 _msg need_root_text "Este script altera a configuração do SSH e as regras da firewall.\nCorre assim:\n\n    sudo ./sshield.sh" \
-  "This script changes SSH configuration and firewall rules.\nRun it like this:\n\n    sudo ./sshield.sh"
-_msg unsupported_t "Distribuição não suportada" "Unsupported distribution"
+  "This script changes SSH configuration and firewall rules.\nRun it like this:\n\n    sudo ./sshield.sh" \
+  "Ce script modifie la configuration SSH et les règles du pare-feu.\nLancez-le ainsi :\n\n    sudo ./sshield.sh" "Este script cambia la configuración de SSH y las reglas del cortafuegos.\nEjecútalo así:\n\n    sudo ./sshield.sh"
+_msg unsupported_t "Distribuição não suportada" "Unsupported distribution" \
+  "Distribution non prise en charge" "Distribución no soportada"
 _msg unsupported_text "Detetei: %s\n\nO SSHield suporta a família Debian (Ubuntu, Debian, Mint, Pop, Kali...) e a família RHEL (RHEL, CentOS, AlmaLinux, Rocky, Fedora, Oracle).\nNesta distribuição podes usar apenas:\n\n    ./sshield.sh --status    (relatório, não altera nada)" \
-  "Detected: %s\n\nSSHield supports the Debian family (Ubuntu, Debian, Mint, Pop, Kali...) and the RHEL family (RHEL, CentOS, AlmaLinux, Rocky, Fedora, Oracle).\nOn this distribution you can only use:\n\n    ./sshield.sh --status    (report, changes nothing)"
-_msg no_sshd_t "OpenSSH não encontrado" "OpenSSH not found"
+  "Detected: %s\n\nSSHield supports the Debian family (Ubuntu, Debian, Mint, Pop, Kali...) and the RHEL family (RHEL, CentOS, AlmaLinux, Rocky, Fedora, Oracle).\nOn this distribution you can only use:\n\n    ./sshield.sh --status    (report, changes nothing)" \
+  "Détectée : %s\n\nSSHield prend en charge la famille Debian (Ubuntu, Debian, Mint, Pop, Kali...) et la famille RHEL (RHEL, CentOS, AlmaLinux, Rocky, Fedora, Oracle).\nSur cette distribution, vous pouvez seulement utiliser :\n\n    ./sshield.sh --status    (rapport, ne modifie rien)" "Detectada: %s\n\nSSHield soporta la familia Debian (Ubuntu, Debian, Mint, Pop, Kali...) y la familia RHEL (RHEL, CentOS, AlmaLinux, Rocky, Fedora, Oracle).\nEn esta distribución solo puedes usar:\n\n    ./sshield.sh --status    (informe, no cambia nada)"
+_msg no_sshd_t "OpenSSH não encontrado" "OpenSSH not found" \
+  "OpenSSH introuvable" "OpenSSH no encontrado"
 _msg no_sshd_text "O servidor SSH (sshd) não está instalado.\nInstala com:  sudo apt install openssh-server   (Debian/Ubuntu)\n              sudo dnf install openssh-server   (RHEL family)" \
-  "The SSH server (sshd) is not installed.\nInstall it with:  sudo apt install openssh-server   (Debian/Ubuntu)\n                 sudo dnf install openssh-server   (RHEL family)"
+  "The SSH server (sshd) is not installed.\nInstall it with:  sudo apt install openssh-server   (Debian/Ubuntu)\n                 sudo dnf install openssh-server   (RHEL family)" \
+  "Le serveur SSH (sshd) n'est pas installé.\nInstallez-le avec :  sudo apt install openssh-server   (Debian/Ubuntu)\n                      sudo dnf install openssh-server   (famille RHEL)" "El servidor SSH (sshd) no está instalado.\nInstálalo con:  sudo apt install openssh-server   (Debian/Ubuntu)\n                sudo dnf install openssh-server   (familia RHEL)"
 
-_msg s_backup_title "Passo 1 — Backup e ficheiro de endurecimento" "Step 1 — Backup and hardening file"
+_msg s_backup_title "Passo 1 — Backup e ficheiro de endurecimento" "Step 1 — Backup and hardening file" \
+  "Étape 1 — Sauvegarde et fichier de durcissement" "Paso 1 — Copia y fichero de endurecimiento"
 _msg s_backup_what "Vou guardar uma cópia de:\n\n  %s\n  %s\n\nDepois crio (ou atualizo) o ficheiro:\n\n  %s\n\nEste ficheiro é incluído automaticamente pelo OpenSSH e é o único que o SSHield altera. O original nunca é apagado." \
-  "I will save a copy of:\n\n  %s\n  %s\n\nThen create (or update):\n\n  %s\n\nOpenSSH includes this file automatically and it is the only file SSHield edits. The original is never deleted."
+  "I will save a copy of:\n\n  %s\n  %s\n\nThen create (or update):\n\n  %s\n\nOpenSSH includes this file automatically and it is the only file SSHield edits. The original is never deleted." \
+  "Je vais enregistrer une copie de :\n\n  %s\n  %s\n\nPuis créer (ou mettre à jour) :\n\n  %s\n\nOpenSSH inclut ce fichier automatiquement et c'est le seul fichier que SSHield modifie. L'original n'est jamais supprimé." "Voy a guardar una copia de:\n\n  %s\n  %s\n\nLuego crear (o actualizar):\n\n  %s\n\nOpenSSH incluye este fichero automáticamente y es el único que SSHield edita. El original nunca se borra."
 _msg s_backup_done "Backup criado em:\n%s\n\nFicheiro de endurecimento:\n%s" \
-  "Backup created in:\n%s\n\nHardening file:\n%s"
-_msg s_backup_err "Não consegui criar o backup. Nada foi alterado." "Could not create the backup. Nothing was changed."
+  "Backup created in:\n%s\n\nHardening file:\n%s" \
+  "Sauvegarde créée dans :\n%s\n\nFichier de durcissement :\n%s" "Copia creada en:\n%s\n\nFichero de endurecimiento:\n%s"
+_msg s_backup_err "Não consegui criar o backup. Nada foi alterado." "Could not create the backup. Nothing was changed." \
+  "Impossible de créer la sauvegarde. Rien n'a été modifié." "No se pudo crear la copia. No se cambió nada."
 
-_msg s_port_title "Passo 2 — Mudar a porta para 2222" "Step 2 — Change the port to 2222"
+_msg s_port_title "Passo 2 — Mudar a porta para 2222" "Step 2 — Change the port to 2222" \
+  "Étape 2 — Passer le port à 2222" "Paso 2 — Cambiar el puerto a 2222"
 _msg s_port_what "A porta 22 é a mais atacada da internet. Vou passar o SSH para a 2222.\n\nAntes de reiniciar, abro a 2222 na firewall (se o UFW estiver ativo), para não cortar a ligação.\n\nIMPORTANTE: no Ubuntu 22.10+ o SSH pode estar em modo 'socket'. Nesse caso a linha Port é ignorada — o SSHield deteta isso e cria o override correto." \
-  "Port 22 is the most attacked port on the internet. I will move SSH to 2222.\n\nBefore restarting I open 2222 in the firewall (if UFW is active), so you are not locked out.\n\nIMPORTANT: on Ubuntu 22.10+ SSH may run in 'socket' mode. The Port line is then ignored — SSHield detects this and writes the correct override."
+  "Port 22 is the most attacked port on the internet. I will move SSH to 2222.\n\nBefore restarting I open 2222 in the firewall (if UFW is active), so you are not locked out.\n\nIMPORTANT: on Ubuntu 22.10+ SSH may run in 'socket' mode. The Port line is then ignored — SSHield detects this and writes the correct override." \
+  "Le port 22 est le plus attaqué d'internet. Je vais déplacer SSH sur 2222.\n\nAvant de redémarrer, j'ouvre 2222 dans le pare-feu (si UFW est actif), pour que vous ne soyez pas bloqué.\n\nIMPORTANT : sur Ubuntu 22.10+, SSH peut fonctionner en mode 'socket'. La ligne Port est alors ignorée — SSHield le détecte et écrit l'override correct." "El puerto 22 es el más atacado de internet. Voy a mover SSH al 2222.\n\nAntes de reiniciar abro el 2222 en el cortafuegos (si UFW está activo), para que no te quedes fuera.\n\nIMPORTANTE: en Ubuntu 22.10+ SSH puede funcionar en modo 'socket'. La línea Port se ignora entonces — SSHield lo detecta y escribe el override correcto."
 _msg s_port_done "Porta configurada: %s\nModo socket: %s\n\nAbre JÁ uma segunda sessão de teste:\n\n    ssh -p %s %s@<o-teu-servidor>\n\nNão feches esta sessão até confirmares que a nova funciona." \
-  "Port set: %s\nSocket mode: %s\n\nOpen a second test session NOW:\n\n    ssh -p %s %s@<your-server>\n\nDo not close this session until the new one works."
-_msg s_port_socket_yes "sim (ssh.socket)" "yes (ssh.socket)"
-_msg s_port_socket_no "não (sshd normal)" "no (regular sshd)"
-_msg s_port_err "Não consegui alterar a porta. Vê o log: %s" "Could not change the port. See the log: %s"
+  "Port set: %s\nSocket mode: %s\n\nOpen a second test session NOW:\n\n    ssh -p %s %s@<your-server>\n\nDo not close this session until the new one works." \
+  "Port défini : %s\nMode socket : %s\n\nOuvrez MAINTENANT une seconde session de test :\n\n    ssh -p %s %s@<votre-serveur>\n\nNe fermez pas cette session avant que la nouvelle fonctionne." "Puerto definido: %s\nModo socket: %s\n\nAbre AHORA una segunda sesión de prueba:\n\n    ssh -p %s %s@<tu-servidor>\n\nNo cierres esta sesión hasta que funcione la nueva."
+_msg s_port_socket_yes "sim (ssh.socket)" "yes (ssh.socket)" \
+  "oui (ssh.socket)" "sí (ssh.socket)"
+_msg s_port_socket_no "não (sshd normal)" "no (regular sshd)" \
+  "non (sshd classique)" "no (sshd normal)"
+_msg s_port_err "Não consegui alterar a porta. Vê o log: %s" "Could not change the port. See the log: %s" \
+  "Impossible de changer le port. Voir le journal : %s" "No se pudo cambiar el puerto. Ver el registro: %s"
 _msg s_write_err "Não consegui escrever a configuração. Vê o log: %s" \
-  "Could not write the configuration. See the log: %s"
+  "Could not write the configuration. See the log: %s" \
+  "Impossible d'écrire la configuration. Voir le journal : %s" "No se pudo escribir la configuración. Ver el registro: %s"
 
-_msg s_root_title "Passo 3 — Desativar o login de root" "Step 3 — Disable root login"
+_msg s_root_title "Passo 3 — Desativar o login de root" "Step 3 — Disable root login" \
+  "Étape 3 — Désactiver la connexion root" "Paso 3 — Desactivar el login de root"
 _msg s_root_what "O root é o utilizador que todos os ataques tentam primeiro.\n\nVou definir:  PermitRootLogin no\n\nPara continuares a administrar, precisas de outro utilizador com sudo e com chave SSH. Vou verificar a chave de '%s' antes de aplicar." \
-  "root is the account every attack tries first.\n\nI will set:  PermitRootLogin no\n\nTo keep administering the server you need another user with sudo and an SSH key. I will check the key for '%s' before applying."
-_msg no_key_t "Sem chave SSH — operação cancelada" "No SSH key — cancelled"
+  "root is the account every attack tries first.\n\nI will set:  PermitRootLogin no\n\nTo keep administering the server you need another user with sudo and an SSH key. I will check the key for '%s' before applying." \
+  "root est le compte que chaque attaque essaie en premier.\n\nJe vais définir :  PermitRootLogin no\n\nPour continuer à administrer le serveur, il vous faut un autre utilisateur avec sudo et une clé SSH. Je vérifie la clé de '%s' avant d'appliquer." "root es la cuenta que todo ataque prueba primero.\n\nVoy a poner:  PermitRootLogin no\n\nPara seguir administrando el servidor necesitas otro usuario con sudo y una clave SSH. Compruebo la clave de '%s' antes de aplicar."
+_msg no_key_t "Sem chave SSH — operação cancelada" "No SSH key — cancelled" \
+  "Aucune clé SSH — annulé" "Sin clave SSH — cancelado"
 _msg no_key_text "O utilizador '%s' não tem nenhuma chave pública em:\n\n  %s\n\nSem chave, desativar a password ou o root deixa-te fora do servidor. Nada foi alterado.\n\nComo resolver (no teu computador):\n\n  ssh-keygen -t ed25519\n  ssh-copy-id %s@<o-teu-servidor>\n\nDepois volta a correr o SSHield." \
-  "User '%s' has no public key in:\n\n  %s\n\nWithout a key, disabling passwords or root locks you out. Nothing was changed.\n\nHow to fix it (on your computer):\n\n  ssh-keygen -t ed25519\n  ssh-copy-id %s@<your-server>\n\nThen run SSHield again."
+  "User '%s' has no public key in:\n\n  %s\n\nWithout a key, disabling passwords or root locks you out. Nothing was changed.\n\nHow to fix it (on your computer):\n\n  ssh-keygen -t ed25519\n  ssh-copy-id %s@<your-server>\n\nThen run SSHield again." \
+  "L'utilisateur '%s' n'a pas de clé publique dans :\n\n  %s\n\nSans clé, désactiver les mots de passe ou root vous enferme dehors. Rien n'a été modifié.\n\nComment corriger (sur votre ordinateur) :\n\n  ssh-keygen -t ed25519\n  ssh-copy-id %s@<votre-serveur>\n\nRelancez ensuite SSHield." "El usuario '%s' no tiene clave pública en:\n\n  %s\n\nSin clave, desactivar contraseñas o root te deja fuera. No se cambió nada.\n\nCómo arreglarlo (en tu ordenador):\n\n  ssh-keygen -t ed25519\n  ssh-copy-id %s@<tu-servidor>\n\nLuego vuelve a ejecutar SSHield."
 _msg s_root_done "PermitRootLogin = no.\n\nO utilizador '%s' tem chave e pode entrar com sudo." \
-  "PermitRootLogin = no.\n\nUser '%s' has a key and can log in with sudo."
+  "PermitRootLogin = no.\n\nUser '%s' has a key and can log in with sudo." \
+  "PermitRootLogin = no.\n\nL'utilisateur '%s' a une clé et peut se connecter avec sudo." "PermitRootLogin = no.\n\nEl usuario '%s' tiene clave y puede entrar con sudo."
 
-_msg s_keys_title "Passo 4 — Autenticação só por chave" "Step 4 — Key-only authentication"
+_msg s_keys_title "Passo 4 — Autenticação só por chave" "Step 4 — Key-only authentication" \
+  "Étape 4 — Authentification par clé uniquement" "Paso 4 — Autenticación solo con clave"
 _msg s_keys_what "As passwords podem ser adivinhadas; uma chave privada de 255 bits não.\n\nVou definir:\n\n  PasswordAuthentication no\n  KbdInteractiveAuthentication no\n  PubkeyAuthentication yes\n\nVerifiquei a chave de '%s' antes de continuar. As ligações abertas mantêm-se; só as novas é que passam a exigir chave." \
-  "Passwords can be guessed; a 255-bit private key cannot.\n\nI will set:\n\n  PasswordAuthentication no\n  KbdInteractiveAuthentication no\n  PubkeyAuthentication yes\n\nI checked the key for '%s' first. Open sessions stay; only new ones require a key."
+  "Passwords can be guessed; a 255-bit private key cannot.\n\nI will set:\n\n  PasswordAuthentication no\n  KbdInteractiveAuthentication no\n  PubkeyAuthentication yes\n\nI checked the key for '%s' first. Open sessions stay; only new ones require a key." \
+  "Un mot de passe peut être deviné ; une clé privée de 255 bits non.\n\nJe vais définir :\n\n  PasswordAuthentication no\n  KbdInteractiveAuthentication no\n  PubkeyAuthentication yes\n\nJ'ai d'abord vérifié la clé de '%s'. Les sessions ouvertes restent ; seules les nouvelles exigent une clé." "Una contraseña se adivina; una clave privada de 255 bits no.\n\nVoy a poner:\n\n  PasswordAuthentication no\n  KbdInteractiveAuthentication no\n  PubkeyAuthentication yes\n\nComprobé antes la clave de '%s'. Las sesiones abiertas se mantienen; solo las nuevas exigen clave."
 _msg s_keys_done "Passwords desativadas. A partir de agora só entra quem tiver chave." \
-  "Passwords disabled. From now on only key holders can log in."
+  "Passwords disabled. From now on only key holders can log in." \
+  "Mots de passe désactivés. Désormais, seuls les détenteurs d'une clé peuvent se connecter." "Contraseñas desactivadas. A partir de ahora solo entran quienes tengan clave."
 
-_msg s_validate_title "Passo 5 — Validar e proteger a porta" "Step 5 — Validate and protect the port"
+_msg s_validate_title "Passo 5 — Validar e proteger a porta" "Step 5 — Validate and protect the port" \
+  "Étape 5 — Valider et protéger le port" "Paso 5 — Validar y proteger el puerto"
 _msg s_validate_what "Duas coisas antes de confiar na configuração:\n\n1. 'sshd -t' confirma que a sintaxe está correta. Se falhar, reponho o backup e reinicio com ele.\n2. Se houver firewall ativo (UFW ou firewalld), abro a porta com limite: 6 ligações por minuto em vez de um allow aberto." \
-  "Two things before trusting the configuration:\n\n1. 'sshd -t' checks the syntax. If it fails I restore the backup and restart with it.\n2. If an active firewall is present (UFW or firewalld) I open the port rate-limited: 6 connections per minute instead of a plain allow."
+  "Two things before trusting the configuration:\n\n1. 'sshd -t' checks the syntax. If it fails I restore the backup and restart with it.\n2. If an active firewall is present (UFW or firewalld) I open the port rate-limited: 6 connections per minute instead of a plain allow." \
+  "Deux choses avant de faire confiance à la configuration :\n\n1. 'sshd -t' vérifie la syntaxe. En cas d'échec, je restaure la sauvegarde et redémarre avec elle.\n2. Si un pare-feu actif est présent (UFW ou firewalld), j'ouvre le port avec une limite : 6 connexions par minute au lieu d'une autorisation simple." "Dos cosas antes de fiarme de la configuración:\n\n1. 'sshd -t' comprueba la sintaxis. Si falla, restauro la copia y reinicio con ella.\n2. Si hay un cortafuegos activo (UFW o firewalld), abro el puerto con límite: 6 conexiones por minuto en vez de permitir sin más."
 _msg s_validate_ok "Sintaxe válida (sshd -t).\n%s\nServiço reiniciado." \
-  "Valid syntax (sshd -t).\n%s\nService restarted."
+  "Valid syntax (sshd -t).\n%s\nService restarted." \
+  "Syntaxe valide (sshd -t).\n%s\nService redémarré." "Sintaxis válida (sshd -t).\n%s\nServicio reiniciado."
 _msg s_validate_ok_sim "Sintaxe válida (sshd -t).\n%s\nSimulação: nada foi reiniciado." \
-  "Valid syntax (sshd -t).\n%s\nSimulation: nothing was restarted."
+  "Valid syntax (sshd -t).\n%s\nSimulation: nothing was restarted." \
+  "Syntaxe valide (sshd -t).\n%s\nSimulation : rien n'a été redémarré." "Sintaxis válida (sshd -t).\n%s\nSimulación: no se reinició nada."
 _msg s_validate_bad "A configuração NÃO passou no 'sshd -t':\n\n%s" \
-  "The configuration FAILED 'sshd -t':\n\n%s"
+  "The configuration FAILED 'sshd -t':\n\n%s" \
+  "La configuration a ÉCHOUÉ à 'sshd -t' :\n\n%s" "La configuración FALLÓ en 'sshd -t':\n\n%s"
 _msg s_no_restart "Não reiniciei o serviço: o SSH em execução não foi tocado." \
-  "I did not restart the service: your running SSH was not touched."
+  "I did not restart the service: your running SSH was not touched." \
+  "Je n'ai pas redémarré le service : votre SSH en cours n'a pas été touché." "No reinicié el servicio: tu SSH en marcha no se tocó."
 _msg s_rolled_back "Repus a configuração anterior e reiniciei com ela." \
-  "I restored the previous configuration and restarted with it."
+  "I restored the previous configuration and restarted with it." \
+  "J'ai restauré la configuration précédente et redémarré avec elle." "Restauré la configuración anterior y reinicié con ella."
 _msg s_rollback_fail "Não consegui repor o backup sozinho.\nUsa 'Desfazer' ou repõe à mão a partir de:\n%s\n\nLog: %s" \
-  "I could not restore the backup automatically.\nUse 'Undo' or restore by hand from:\n%s\n\nLog: %s"
+  "I could not restore the backup automatically.\nUse 'Undo' or restore by hand from:\n%s\n\nLog: %s" \
+  "Je n'ai pas pu restaurer la sauvegarde automatiquement.\nUtilisez 'Annuler' ou restaurez à la main depuis :\n%s\n\nJournal : %s" "No pude restaurar la copia automáticamente.\nUsa 'Deshacer' o restaura a mano desde:\n%s\n\nRegistro: %s"
 _msg s_validate_firewall_off "UFW não está instalado/ativo — salto a parte da firewall. Podes ativá-lo em Extras." \
-  "UFW is not installed/active — skipping the firewall part. You can enable it under Extras."
-_msg s_restart_fail_t "O serviço não reiniciou" "Service did not restart"
+  "UFW is not installed/active — skipping the firewall part. You can enable it under Extras." \
+  "UFW n'est pas installé/actif — je saute la partie pare-feu. Vous pouvez l'activer dans Extras." "UFW no está instalado/activo — me salto la parte del cortafuegos. Puedes activarlo en Extras."
+_msg s_restart_fail_t "O serviço não reiniciou" "Service did not restart" \
+  "Le service n'a pas redémarré" "El servicio no se reinició"
 _msg s_restart_fail_text "O 'sshd -t' passou, mas o serviço não reiniciou.\n\nVê:  systemctl status ssh\nLog:  %s\n\nO backup está em %s e podes repor com a opção Desfazer." \
-  "'sshd -t' passed but the service did not restart.\n\nCheck:  systemctl status ssh\nLog:  %s\n\nBackup is in %s and you can restore it with Undo."
+  "'sshd -t' passed but the service did not restart.\n\nCheck:  systemctl status ssh\nLog:  %s\n\nBackup is in %s and you can restore it with Undo." \
+  "'sshd -t' a réussi mais le service n'a pas redémarré.\n\nVérifiez :  systemctl status ssh\nJournal :  %s\n\nLa sauvegarde est dans %s et vous pouvez la restaurer avec Annuler." "'sshd -t' pasó pero el servicio no se reinició.\n\nComprueba:  systemctl status ssh\nRegistro:  %s\n\nLa copia está en %s y puedes restaurarla con Deshacer."
 
-_msg s_verify_title "Passo 6 — Configuração ativa" "Step 6 — Active configuration"
+_msg s_verify_title "Passo 6 — Configuração ativa" "Step 6 — Active configuration" \
+  "Étape 6 — Configuration active" "Paso 6 — Configuración activa"
 _msg s_verify_what "Mostro o que o sshd está mesmo a usar (sshd -T) e quem está à escuta (ss -tulpn). Se a porta efetiva não for %s, algo anterior está a ganhar — normalmente um ficheiro em sshd_config.d." \
-  "Here is what sshd is really using (sshd -T) and who is listening (ss -tulpn). If the effective port is not %s, something earlier is winning — usually a file in sshd_config.d."
+  "Here is what sshd is really using (sshd -T) and who is listening (ss -tulpn). If the effective port is not %s, something earlier is winning — usually a file in sshd_config.d." \
+  "Voici ce que sshd utilise réellement (sshd -T) et qui écoute (ss -tulpn). Si le port effectif n'est pas %s, quelque chose d'autre gagne — souvent un fichier dans sshd_config.d." "Esto es lo que sshd usa de verdad (sshd -T) y quién escucha (ss -tulpn). Si el puerto efectivo no es %s, algo anterior gana — normalmente un fichero de sshd_config.d."
 
-_msg s_close_title "Passo 7 — Fechar a porta 22" "Step 7 — Close port 22"
+_msg s_close_title "Passo 7 — Fechar a porta 22" "Step 7 — Close port 22" \
+  "Étape 7 — Fermer le port 22" "Paso 7 — Cerrar el puerto 22"
 _msg s_close_what "Só faças isto depois de entrares pela porta %s numa SEGUNDA janela e confirmares que funciona.\n\nVou remover as regras da porta 22 no UFW. As sessões abertas na 22 não caem, mas as novas deixam de entrar.\n\nPara confirmar, escreve a porta nova: %s" \
-  "Only do this after logging in on port %s from a SECOND window and confirming it works.\n\nI will remove the port 22 rules from UFW. Open sessions on 22 stay, new ones stop.\n\nTo confirm, type the new port: %s"
+  "Only do this after logging in on port %s from a SECOND window and confirming it works.\n\nI will remove the port 22 rules from UFW. Open sessions on 22 stay, new ones stop.\n\nTo confirm, type the new port: %s" \
+  "Ne le faites qu'après vous être connecté sur le port %s depuis une SECONDE fenêtre et avoir confirmé que cela fonctionne.\n\nJe vais retirer les règles du port 22 d'UFW. Les sessions ouvertes sur 22 restent, les nouvelles s'arrêtent.\n\nPour confirmer, tapez le nouveau port : %s" "Hazlo solo después de entrar por el puerto %s desde una SEGUNDA ventana y confirmar que funciona.\n\nVoy a quitar las reglas del puerto 22 de UFW. Las sesiones abiertas en el 22 se mantienen; las nuevas se cortan.\n\nPara confirmar, escribe el puerto nuevo: %s"
 _msg s_close_prompt "Para confirmar que já entras pela porta nova, escreve-a aqui (ex.: %s):" \
-  "To confirm you can already log in on the new port, type it here (e.g. %s):"
+  "To confirm you can already log in on the new port, type it here (e.g. %s):" \
+  "Pour confirmer que vous pouvez déjà vous connecter sur le nouveau port, tapez-le ici (ex. %s) :" "Para confirmar que ya puedes entrar por el puerto nuevo, escríbelo aquí (p. ej. %s):"
 _msg s_close_bad "Cancelado — o valor não corresponde a %s. A porta 22 continua aberta." \
-  "Cancelled — the value does not match %s. Port 22 is still open."
+  "Cancelled — the value does not match %s. Port 22 is still open." \
+  "Annulé — la valeur ne correspond pas à %s. Le port 22 reste ouvert." "Cancelado — el valor no coincide con %s. El puerto 22 sigue abierto."
 _msg s_close_done "Regras da porta 22 removidas.\nNão feches esta sessão até testares uma ligação nova pela %s." \
-  "Port 22 rules removed.\nDo not close this session until you test a new connection on %s."
+  "Port 22 rules removed.\nDo not close this session until you test a new connection on %s." \
+  "Règles du port 22 retirées.\nNe fermez pas cette session avant d'avoir testé une nouvelle connexion sur %s." "Reglas del puerto 22 eliminadas.\nNo cierres esta sesión hasta probar una conexión nueva por el %s."
 _msg s_close_noufw "O UFW não está ativo. Não há regras para remover; garante que o router/firewall da cloud também não expõe a 22." \
-  "UFW is not active. No rules to remove; make sure your router/cloud firewall does not expose 22 either."
+  "UFW is not active. No rules to remove; make sure your router/cloud firewall does not expose 22 either." \
+  "UFW n'est pas actif. Aucune règle à retirer ; vérifiez aussi que votre routeur/pare-feu cloud n'expose pas le 22." "UFW no está activo. No hay reglas que quitar; comprueba también que tu router/cortafuegos cloud no expone el 22."
 
-_msg s_all_title "Aplicar tudo (guiado)" "Apply everything (guided)"
+_msg s_all_title "Aplicar tudo (guiado)" "Apply everything (guided)" \
+  "Tout appliquer (guidé)" "Aplicar todo (guiado)"
 _msg s_all_text "Vou executar os passos por ordem, a pedir confirmação em cada um:\n\n  1. Backup\n  2. Porta %s\n  3. Sem root\n  4. Só chave\n  5. Validar + firewall\n  6. Verificar\n  7. Fechar a 22 (só se confirmares)\n\nNo fim mostro um resumo e o que falta fazer à mão." \
-  "I will run the steps in order, asking for confirmation on each:\n\n  1. Backup\n  2. Port %s\n  3. No root\n  4. Key only\n  5. Validate + firewall\n  6. Verify\n  7. Close 22 (only if you confirm)\n\nAt the end I show a summary and what is left to do by hand."
+  "I will run the steps in order, asking for confirmation on each:\n\n  1. Backup\n  2. Port %s\n  3. No root\n  4. Key only\n  5. Validate + firewall\n  6. Verify\n  7. Close 22 (only if you confirm)\n\nAt the end I show a summary and what is left to do by hand." \
+  "Je vais exécuter les étapes dans l'ordre, en demandant confirmation à chacune :\n\n  1. Sauvegarde\n  2. Port %s\n  3. Sans root\n  4. Clé uniquement\n  5. Validation + pare-feu\n  6. Vérification\n  7. Fermer le 22 (seulement si vous confirmez)\n\nÀ la fin, j'affiche un résumé et ce qu'il reste à faire à la main." "Voy a ejecutar los pasos en orden, pidiendo confirmación en cada uno:\n\n  1. Copia\n  2. Puerto %s\n  3. Sin root\n  4. Solo clave\n  5. Validar + cortafuegos\n  6. Verificar\n  7. Cerrar el 22 (solo si confirmas)\n\nAl final muestro un resumen y lo que queda por hacer a mano."
 _msg s_all_done "Sequência concluída.\n\nFalta a parte que só tu podes fazer:\n  • Testar uma sessão nova: ssh -p %s %s@<servidor>\n  • Se funcionar, fechar a 22 (Passo 7)\n  • Ativar os extras que quiseres (menu → Extras)" \
-  "Sequence finished.\n\nThe part only you can do:\n  • Test a new session: ssh -p %s %s@<server>\n  • If it works, close port 22 (Step 7)\n  • Enable the extras you want (menu → Extras)"
+  "Sequence finished.\n\nThe part only you can do:\n  • Test a new session: ssh -p %s %s@<server>\n  • If it works, close port 22 (Step 7)\n  • Enable the extras you want (menu → Extras)" \
+  "Séquence terminée.\n\nLa partie que vous seul pouvez faire :\n  • Testez une nouvelle session : ssh -p %s %s@<serveur>\n  • Si elle fonctionne, fermez le port 22 (Étape 7)\n  • Activez les extras souhaités (menu → Extras)" "Secuencia terminada.\n\nLa parte que solo puedes hacer tú:\n  • Prueba una sesión nueva: ssh -p %s %s@<servidor>\n  • Si funciona, cierra el puerto 22 (Paso 7)\n  • Activa los extras que quieras (menú → Extras)"
 
-_msg confirm_t "Confirmar" "Confirm"
-_msg confirm_apply "Aplicar esta alteração agora?" "Apply this change now?"
-_msg conflict_t "Ficheiros que se sobrepõem" "Overlapping files"
+_msg confirm_t "Confirmar" "Confirm" \
+  "Confirmer" "Confirmar"
+_msg confirm_apply "Aplicar esta alteração agora?" "Apply this change now?" \
+  "Appliquer ce changement maintenant ?" "¿Aplicar este cambio ahora?"
+_msg conflict_t "Ficheiros que se sobrepõem" "Overlapping files" \
+  "Fichiers en conflit" "Ficheros en conflicto"
 _msg conflict_text "Encontrei opções em ficheiros que são lidos ANTES do 99-hardening.conf (o primeiro valor ganha):\n\n%s\n\nSem os anular, as minhas opções seriam ignoradas. Posso comentar essas linhas (com backup de cada ficheiro)." \
-  "I found options in files read BEFORE 99-hardening.conf (the first value wins):\n\n%s\n\nWithout neutralising them my options would be ignored. I can comment those lines out (backing up each file)."
-_msg conflict_fixed "%s linha(s) comentada(s)." "%s line(s) commented out."
+  "I found options in files read BEFORE 99-hardening.conf (the first value wins):\n\n%s\n\nWithout neutralising them my options would be ignored. I can comment those lines out (backing up each file)." \
+  "J'ai trouvé des options dans des fichiers lus AVANT 99-hardening.conf (la première valeur gagne) :\n\n%s\n\nSans les neutraliser, mes options seraient ignorées. Je peux commenter ces lignes (en sauvegardant chaque fichier)." "Encontré opciones en ficheros leídos ANTES de 99-hardening.conf (gana el primer valor):\n\n%s\n\nSin neutralizarlas, mis opciones se ignorarían. Puedo comentar esas líneas (guardando una copia de cada fichero)."
+_msg conflict_fixed "%s linha(s) comentada(s)." "%s line(s) commented out." \
+  "%s ligne(s) commentée(s)." "%s línea(s) comentada(s)."
 _msg conflict_keep "Mantive as linhas como estavam: enquanto o conflito existir, a opção que escrevi não vai ter efeito." \
-  "I kept those lines as they were: while the conflict exists the option I wrote will have no effect."
+  "I kept those lines as they were: while the conflict exists the option I wrote will have no effect." \
+  "J'ai laissé ces lignes telles quelles : tant que le conflit existe, l'option écrite n'aura aucun effet." "Dejé esas líneas como estaban: mientras exista el conflicto, la opción que escribí no tendrá efecto."
 
-_msg e_title "Extras recomendados" "Recommended extras"
+_msg e_title "Extras recomendados" "Recommended extras" \
+  "Extras recommandés" "Extras recomendados"
 _msg e_text "Todos opcionais. Cada um explica o que faz antes de aplicar." \
-  "All optional. Each one explains what it does before applying."
-_msg e_ufw "Firewall: negar tudo o que entra" "Firewall: deny all incoming"
-_msg e_ufw_d "UFW ou firewalld, conforme a distro: só a porta SSH fica aberta" "UFW or firewalld, according to the distro: only the SSH port stays open"
-_msg e_selinux "SELinux: etiquetar a porta SSH" "SELinux: label the SSH port"
-_msg e_selinux_d "Só aparece na família RHEL; com Enforcing é obrigatório para mudar de porta" "RHEL family only; with Enforcing it is required to change the port"
-_msg e_pkg "Atualizações do sistema (update / upgrade / ambas)" "System updates (update / upgrade / both)"
-_msg e_pkg_d "Com registo de versões e reversão por operação" "Records versions and undoes each operation"
-_msg e_fail2ban "Instalar fail2ban (jail sshd)" "Install fail2ban (sshd jail)"
-_msg e_fail2ban_d "Bane IPs com tentativas falhadas repetidas" "Bans IPs with repeated failed attempts"
-_msg e_updates "Atualizações de segurança automáticas" "Automatic security updates"
-_msg e_updates_d "unattended-upgrades (Debian) ou dnf-automatic/yum-cron (RHEL)" "unattended-upgrades (Debian) or dnf-automatic/yum-cron (RHEL)"
-_msg e_tuning "Afinação do sshd" "sshd tuning"
-_msg e_tuning_d "MaxAuthTries 3, LoginGraceTime 30, X11 off..." "MaxAuthTries 3, LoginGraceTime 30, X11 off..."
-_msg e_allow "AllowUsers (lista de quem pode entrar)" "AllowUsers (who may log in)"
-_msg e_allow_d "Fecha o SSH a todos os outros utilizadores" "Closes SSH to every other user"
-_msg e_back "Voltar ao menu" "Back to the menu"
+  "All optional. Each one explains what it does before applying." \
+  "Tous facultatifs. Chacun explique ce qu'il fait avant d'appliquer." "Todos opcionales. Cada uno explica qué hace antes de aplicar."
+_msg e_ufw "Firewall: negar tudo o que entra" "Firewall: deny all incoming" \
+  "Pare-feu : refuser tout l'entrant" "Cortafuegos: denegar toda entrada"
+_msg e_ufw_d "UFW ou firewalld, conforme a distro: só a porta SSH fica aberta" "UFW or firewalld, according to the distro: only the SSH port stays open" \
+  "UFW ou firewalld selon la distribution : seul le port SSH reste ouvert" "UFW o firewalld según la distro: solo queda abierto el puerto SSH"
+_msg e_selinux "SELinux: etiquetar a porta SSH" "SELinux: label the SSH port" \
+  "SELinux : étiqueter le port SSH" "SELinux: etiquetar el puerto SSH"
+_msg e_selinux_d "Só aparece na família RHEL; com Enforcing é obrigatório para mudar de porta" "RHEL family only; with Enforcing it is required to change the port" \
+  "Famille RHEL uniquement ; en Enforcing, c'est obligatoire pour changer le port" "Solo familia RHEL; en Enforcing es obligatorio para cambiar el puerto"
+_msg e_pkg "Atualizações do sistema (update / upgrade / ambas)" "System updates (update / upgrade / both)" \
+  "Mises à jour système (update / upgrade / les deux)" "Actualizaciones del sistema (update / upgrade / ambas)"
+_msg e_pkg_d "Com registo de versões e reversão por operação" "Records versions and undoes each operation" \
+  "Enregistre les versions et annule chaque opération" "Registra versiones y deshace cada operación"
+_msg e_fail2ban "Instalar fail2ban (jail sshd)" "Install fail2ban (sshd jail)" \
+  "Installer fail2ban (jail sshd)" "Instalar fail2ban (jail sshd)"
+_msg e_fail2ban_d "Bane IPs com tentativas falhadas repetidas" "Bans IPs with repeated failed attempts" \
+  "Bannit les IP aux tentatives échouées répétées" "Bloquea IP con intentos fallidos repetidos"
+_msg e_updates "Atualizações de segurança automáticas" "Automatic security updates" \
+  "Mises à jour de sécurité automatiques" "Actualizaciones de seguridad automáticas"
+_msg e_updates_d "unattended-upgrades (Debian) ou dnf-automatic/yum-cron (RHEL)" "unattended-upgrades (Debian) or dnf-automatic/yum-cron (RHEL)" \
+  "unattended-upgrades (Debian) ou dnf-automatic/yum-cron (RHEL)" "unattended-upgrades (Debian) o dnf-automatic/yum-cron (RHEL)"
+_msg e_tuning "Afinação do sshd" "sshd tuning" \
+  "Réglages sshd" "Ajustes de sshd"
+_msg e_tuning_d "MaxAuthTries 3, LoginGraceTime 30, X11 off..." "MaxAuthTries 3, LoginGraceTime 30, X11 off..." \
+  "MaxAuthTries 3, LoginGraceTime 30, X11 off..." "MaxAuthTries 3, LoginGraceTime 30, X11 off..."
+_msg e_allow "AllowUsers (lista de quem pode entrar)" "AllowUsers (who may log in)" \
+  "AllowUsers (qui peut se connecter)" "AllowUsers (quién puede entrar)"
+_msg e_allow_d "Fecha o SSH a todos os outros utilizadores" "Closes SSH to every other user" \
+  "Ferme SSH à tous les autres utilisateurs" "Cierra SSH a todos los demás usuarios"
+_msg e_back "Voltar ao menu" "Back to the menu" \
+  "Retour au menu" "Volver al menú"
 
-_msg fw_title "Firewall e SELinux" "Firewall and SELinux"
-_msg ufw_title "Firewall" "Firewall"
+_msg fw_title "Firewall e SELinux" "Firewall and SELinux" \
+  "Pare-feu et SELinux" "Cortafuegos y SELinux"
+_msg ufw_title "Firewall" "Firewall" \
+  "Pare-feu" "Cortafuegos"
 _msg ufw_what "Vou configurar o %s:\n\n  negar todo o tráfego que entra\n  permitir o que sai\n  abrir %s/tcp   (a porta SSH atual)\n\nA porta SSH é aberta ANTES de ativar a firewall, para não perderes o acesso. Se a firewall já estiver ativa, nada é cortado." \
-  "I will configure %s:\n\n  deny all incoming traffic\n  allow outgoing\n  open %s/tcp   (the current SSH port)\n\nThe SSH port is opened BEFORE enabling the firewall, so you keep access. If the firewall is already active nothing is cut."
-_msg ufw_enable_q "Ativar agora a firewall? (recomendado)" "Enable the firewall now? (recommended)"
-_msg ufw_done "%s ativo. Entradas: só a %s/tcp e o que abrires." "%s active. Incoming: only %s/tcp and what you open."
-_msg ufw_missing "O UFW não está instalado. Instala com:  sudo apt install ufw" "UFW is not installed. Install with:  sudo apt install ufw"
-_msg fwd_missing "O firewalld não está instalado. Instala com:  sudo dnf install firewalld" "firewalld is not installed. Install with:  sudo dnf install firewalld"
+  "I will configure %s:\n\n  deny all incoming traffic\n  allow outgoing\n  open %s/tcp   (the current SSH port)\n\nThe SSH port is opened BEFORE enabling the firewall, so you keep access. If the firewall is already active nothing is cut." \
+  "Je vais configurer %s :\n\n  refuser tout le trafic entrant\n  autoriser le sortant\n  ouvrir %s/tcp   (le port SSH actuel)\n\nLe port SSH est ouvert AVANT d'activer le pare-feu, pour que vous gardiez l'accès. Si le pare-feu est déjà actif, rien n'est coupé." "Voy a configurar %s:\n\n  denegar todo el tráfico entrante\n  permitir el saliente\n  abrir %s/tcp   (el puerto SSH actual)\n\nEl puerto SSH se abre ANTES de activar el cortafuegos, para que no pierdas el acceso. Si ya está activo, no se corta nada."
+_msg ufw_enable_q "Ativar agora a firewall? (recomendado)" "Enable the firewall now? (recommended)" \
+  "Activer le pare-feu maintenant ? (recommandé)" "¿Activar el cortafuegos ahora? (recomendado)"
+_msg ufw_done "%s ativo. Entradas: só a %s/tcp e o que abrires." "%s active. Incoming: only %s/tcp and what you open." \
+  "%s actif. Entrant : seulement %s/tcp et ce que vous ouvrez." "%s activo. Entrante: solo %s/tcp y lo que abras."
+_msg ufw_missing "O UFW não está instalado. Instala com:  sudo apt install ufw" "UFW is not installed. Install with:  sudo apt install ufw" \
+  "UFW n'est pas installé. Installez avec :  sudo apt install ufw" "UFW no está instalado. Instálalo con:  sudo apt install ufw"
+_msg fwd_missing "O firewalld não está instalado. Instala com:  sudo dnf install firewalld" "firewalld is not installed. Install with:  sudo dnf install firewalld" \
+  "firewalld n'est pas installé. Installez avec :  sudo dnf install firewalld" "firewalld no está instalado. Instálalo con:  sudo dnf install firewalld"
 _msg fw_none "Não encontrei UFW nem firewalld. Podes instalar um pelo gestor de pacotes e voltar aqui." \
-  "I found neither UFW nor firewalld. Install one with your package manager and come back."
+  "I found neither UFW nor firewalld. Install one with your package manager and come back." \
+  "Je n'ai trouvé ni UFW ni firewalld. Installez-en un avec votre gestionnaire de paquets et revenez." "No encontré ni UFW ni firewalld. Instala uno con tu gestor de paquetes y vuelve."
 _msg ufw_other_rules "Atenção: se usas Docker, o Docker abre portas fora da firewall. Confirma com 'ss -tulpn'." \
-  "Warning: if you use Docker, Docker opens ports outside the firewall. Check with 'ss -tulpn'."
+  "Warning: if you use Docker, Docker opens ports outside the firewall. Check with 'ss -tulpn'." \
+  "Attention : avec Docker, Docker ouvre des ports hors du pare-feu. Vérifiez avec 'ss -tulpn'." "Aviso: si usas Docker, Docker abre puertos fuera del cortafuegos. Compruébalo con 'ss -tulpn'."
 
-_msg fw_note_ufw_limit "UFW: limit %s/tcp (6 ligações/30 s)" "UFW: limit %s/tcp (6 connections/30s)"
-_msg fw_note_ufw_allow "UFW: allow %s/tcp" "UFW: allow %s/tcp"
-_msg fw_note_fwd "firewalld: limite de 6 ligações/min em %s/tcp" "firewalld: 6 connections/min limit on %s/tcp"
-_msg fw_note_fwd_allow "firewalld: allow %s/tcp (o limite não foi aceite)" "firewalld: allow %s/tcp (the limit was not accepted)"
+_msg fw_note_ufw_limit "UFW: limit %s/tcp (6 ligações/30 s)" "UFW: limit %s/tcp (6 connections/30s)" \
+  "UFW : limite %s/tcp (6 connexions/30s)" "UFW: limitar %s/tcp (6 conexiones/30s)"
+_msg fw_note_ufw_allow "UFW: allow %s/tcp" "UFW: allow %s/tcp" \
+  "UFW : autoriser %s/tcp" "UFW: permitir %s/tcp"
+_msg fw_note_fwd "firewalld: limite de 6 ligações/min em %s/tcp" "firewalld: 6 connections/min limit on %s/tcp" \
+  "firewalld : limite de 6 connexions/min sur %s/tcp" "firewalld: límite de 6 conexiones/min en %s/tcp"
+_msg fw_note_fwd_allow "firewalld: allow %s/tcp (o limite não foi aceite)" "firewalld: allow %s/tcp (the limit was not accepted)" \
+  "firewalld : autoriser %s/tcp (la limite n'a pas été acceptée)" "firewalld: permitir %s/tcp (no se aceptó el límite)"
 
 _msg selinux_block "SELinux está em Enforcing e a porta %s não ficou etiquetada como ssh_port_t. Abortei ANTES de escrever o Port — o SSH continua como estava.\n\nEtiqueta à mão:\n  sudo semanage port -a -t ssh_port_t -p tcp %s\n(se a porta já existir noutro tipo, usa -m em vez de -a)" \
-  "SELinux is Enforcing and port %s could not be labelled ssh_port_t. I stopped BEFORE writing Port — SSH is unchanged.\n\nLabel it by hand:\n  sudo semanage port -a -t ssh_port_t -p tcp %s\n(if the port already exists under another type, use -m instead of -a)"
+  "SELinux is Enforcing and port %s could not be labelled ssh_port_t. I stopped BEFORE writing Port — SSH is unchanged.\n\nLabel it by hand:\n  sudo semanage port -a -t ssh_port_t -p tcp %s\n(if the port already exists under another type, use -m instead of -a)" \
+  "SELinux est en Enforcing et le port %s n'a pas pu être étiqueté ssh_port_t. Je me suis arrêté AVANT d'écrire Port — SSH est inchangé.\n\nÉtiquetez à la main :\n  sudo semanage port -a -t ssh_port_t -p tcp %s\n(si le port existe déjà sous un autre type, utilisez -m au lieu de -a)" "SELinux está en Enforcing y el puerto %s no se pudo etiquetar ssh_port_t. Paré ANTES de escribir Port — SSH queda igual.\n\nEtiquétalo a mano:\n  sudo semanage port -a -t ssh_port_t -p tcp %s\n(si el puerto ya existe con otro tipo, usa -m en vez de -a)"
 _msg selinux_warn "Não consegui etiquetar a porta %s como ssh_port_t (SELinux %s).\nVou continuar, mas se o SSH não arrancar é provavelmente isto.\n\nEtiqueta à mão: sudo semanage port -a -t ssh_port_t -p tcp %s" \
-  "Could not label port %s as ssh_port_t (SELinux %s).\nI will continue, but if SSH fails to start this is likely why.\n\nLabel it by hand: sudo semanage port -a -t ssh_port_t -p tcp %s"
+  "Could not label port %s as ssh_port_t (SELinux %s).\nI will continue, but if SSH fails to start this is likely why.\n\nLabel it by hand: sudo semanage port -a -t ssh_port_t -p tcp %s" \
+  "Impossible d'étiqueter le port %s comme ssh_port_t (SELinux %s).\nJe continue, mais si SSH ne démarre pas, c'est probablement la cause.\n\nÉtiquetez à la main : sudo semanage port -a -t ssh_port_t -p tcp %s" "No se pudo etiquetar el puerto %s como ssh_port_t (SELinux %s).\nSigo, pero si SSH no arranca es probablemente por esto.\n\nEtiquétalo a mano: sudo semanage port -a -t ssh_port_t -p tcp %s"
 _msg selinux_what "Estado do SELinux: %s.\n\nVou etiquetar %s/tcp como ssh_port_t, para o sshd poder usar esta porta mesmo em Enforcing.\n\nComando: semanage port -a -t ssh_port_t -p tcp %s" \
-  "SELinux state: %s.\n\nI will label %s/tcp as ssh_port_t so sshd may use this port even in Enforcing.\n\nCommand: semanage port -a -t ssh_port_t -p tcp %s"
-_msg selinux_done "Porta %s etiquetada como ssh_port_t." "Port %s labelled ssh_port_t."
+  "SELinux state: %s.\n\nI will label %s/tcp as ssh_port_t so sshd may use this port even in Enforcing.\n\nCommand: semanage port -a -t ssh_port_t -p tcp %s" \
+  "État SELinux : %s.\n\nJe vais étiqueter %s/tcp comme ssh_port_t pour que sshd puisse utiliser ce port même en Enforcing.\n\nCommande : semanage port -a -t ssh_port_t -p tcp %s" "Estado de SELinux: %s.\n\nVoy a etiquetar %s/tcp como ssh_port_t para que sshd pueda usar este puerto incluso en Enforcing.\n\nComando: semanage port -a -t ssh_port_t -p tcp %s"
+_msg selinux_done "Porta %s etiquetada como ssh_port_t." "Port %s labelled ssh_port_t." \
+  "Port %s étiqueté ssh_port_t." "Puerto %s etiquetado ssh_port_t."
 _msg selinux_fail "Não consegui etiquetar a porta %s. Instala policycoreutils-python-utils e tenta de novo.\nLog: %s" \
-  "Could not label port %s. Install policycoreutils-python-utils and try again.\nLog: %s"
+  "Could not label port %s. Install policycoreutils-python-utils and try again.\nLog: %s" \
+  "Impossible d'étiqueter le port %s. Installez policycoreutils-python-utils et réessayez.\nJournal : %s" "No se pudo etiquetar el puerto %s. Instala policycoreutils-python-utils y reinténtalo.\nRegistro: %s"
 _msg selinux_absent "SELinux não está ativo nesta máquina (estado %s). Não há etiquetas para tratar." \
-  "SELinux is not active on this machine (state %s). No labels to handle."
+  "SELinux is not active on this machine (state %s). No labels to handle." \
+  "SELinux n'est pas actif sur cette machine (état %s). Aucune étiquette à gérer." "SELinux no está activo en esta máquina (estado %s). No hay etiquetas que gestionar."
 
-_msg m_upd "Atualizações" "Updates"
-_msg m_upd_d "update, upgrade, ambas, verificar e reverter" "update, upgrade, both, check and undo"
-_msg pk_title "Atualizações do sistema" "System updates"
-_msg pk_act_both "ambas" "both"
+_msg m_upd "Atualizações" "Updates" \
+  "Mises à jour" "Actualizaciones"
+_msg m_upd_d "update, upgrade, ambas, verificar e reverter" "update, upgrade, both, check and undo" \
+  "update, upgrade, les deux, vérifier et annuler" "update, upgrade, ambas, comprobar y deshacer"
+_msg pk_title "Atualizações do sistema" "System updates" \
+  "Mises à jour système" "Actualizaciones del sistema"
+_msg pk_act_both "ambas" "both" \
+  "les deux" "ambas"
 _msg pk_label "Gestor de pacotes: %s\nDistro: %s %s\n\n'update' só atualiza o índice; 'upgrade' instala; cada operação pode ser revertida." \
-  "Package manager: %s\nDistro: %s %s\n\n'update' only refreshes the index; 'upgrade' installs; each operation can be reverted."
+  "Package manager: %s\nDistro: %s %s\n\n'update' only refreshes the index; 'upgrade' installs; each operation can be reverted." \
+  "Gestionnaire de paquets : %s\nDistribution : %s %s\n\n'update' ne rafraîchit que l'index ; 'upgrade' installe ; chaque opération peut être annulée." "Gestor de paquetes: %s\nDistro: %s %s\n\n'update' solo refresca el índice; 'upgrade' instala; cada operación se puede deshacer."
 _msg pk_nopkg "Não encontrei apt, dnf nem yum. Instala um gestor de pacotes compatível." \
-  "I found neither apt, dnf nor yum. Install a supported package manager."
+  "I found neither apt, dnf nor yum. Install a supported package manager." \
+  "Je n'ai trouvé ni apt, ni dnf, ni yum. Installez un gestionnaire de paquets pris en charge." "No encontré ni apt, ni dnf, ni yum. Instala un gestor de paquetes soportado."
 _msg pk_what_update "Vou atualizar apenas o índice de pacotes (apt-get update / dnf makecache).\n\nNão instala nem altera nenhum pacote — por isso não há nada para reverter nesta opção." \
-  "I will refresh the package index only (apt-get update / dnf makecache).\n\nIt installs and changes nothing — so there is nothing to undo for this option."
+  "I will refresh the package index only (apt-get update / dnf makecache).\n\nIt installs and changes nothing — so there is nothing to undo for this option." \
+  "Je vais rafraîchir uniquement l'index des paquets (apt-get update / dnf makecache).\n\nCela n'installe et ne change rien — il n'y a donc rien à annuler pour cette option." "Voy a refrescar solo el índice de paquetes (apt-get update / dnf makecache).\n\nNo instala ni cambia nada — así que no hay nada que deshacer con esta opción."
 _msg pk_what_upgrade "Vou instalar as atualizações disponíveis (apt-get upgrade / dnf upgrade).\n\nAntes disso guardo a lista de versões instaladas, para poder reverter os pacotes que mudarem. Não remove pacotes nem instala kernels novos no Debian (apt-get upgrade não faz upgrade completo)." \
-  "I will install the available updates (apt-get upgrade / dnf upgrade).\n\nFirst I record the installed versions so the changed packages can be reverted. It removes nothing, and on Debian apt-get upgrade does not do a full dist-upgrade."
+  "I will install the available updates (apt-get upgrade / dnf upgrade).\n\nFirst I record the installed versions so the changed packages can be reverted. It removes nothing, and on Debian apt-get upgrade does not do a full dist-upgrade." \
+  "Je vais installer les mises à jour disponibles (apt-get upgrade / dnf upgrade).\n\nJ'enregistre d'abord les versions installées pour pouvoir annuler les paquets modifiés. Cela ne supprime rien, et sur Debian apt-get upgrade ne fait pas de dist-upgrade complet." "Voy a instalar las actualizaciones disponibles (apt-get upgrade / dnf upgrade).\n\nPrimero registro las versiones instaladas para poder deshacer los paquetes cambiados. No elimina nada, y en Debian apt-get upgrade no hace un dist-upgrade completo."
 _msg pk_what_both "Vou atualizar o índice e depois instalar as atualizações disponíveis (update + upgrade).\n\nGuardo as versões antes de começar, para poder reverter os pacotes que mudarem." \
-  "I will refresh the index and then install the available updates (update + upgrade).\n\nI record the versions first so the changed packages can be reverted."
+  "I will refresh the index and then install the available updates (update + upgrade).\n\nI record the versions first so the changed packages can be reverted." \
+  "Je vais rafraîchir l'index puis installer les mises à jour disponibles (update + upgrade).\n\nJ'enregistre d'abord les versions pour pouvoir annuler les paquets modifiés." "Voy a refrescar el índice y luego instalar las actualizaciones disponibles (update + upgrade).\n\nRegistro antes las versiones para poder deshacer los paquetes cambiados."
 _msg pk_done "Operação '%s' concluída.\n\nPacotes alterados: %s\nRegisto: %s\n\nPara reverter: menu → Atualizações → 'Reverter uma operação'." \
-  "Operation '%s' finished.\n\nPackages changed: %s\nRecord: %s\n\nTo revert: menu → Updates → 'Undo an operation'."
+  "Operation '%s' finished.\n\nPackages changed: %s\nRecord: %s\n\nTo revert: menu → Updates → 'Undo an operation'." \
+  "Opération '%s' terminée.\n\nPaquets modifiés : %s\nEnregistrement : %s\n\nPour annuler : menu → Mises à jour → 'Annuler une opération'." "Operación '%s' terminada.\n\nPaquetes cambiados: %s\nRegistro: %s\n\nPara deshacer: menú → Actualizaciones → 'Deshacer una operación'."
 _msg pk_fail "A operação terminou com erro (código %s).\n\nLog: %s\n\nO que já tiver sido instalado pode reverter-se em 'Reverter uma operação'." \
-  "The operation failed (exit code %s).\n\nLog: %s\n\nAnything already installed can be reverted under 'Undo an operation'."
-_msg pk_update "update — atualizar só o índice" "update — refresh the index only"
-_msg pk_update_d "Não instala nada; não há nada para reverter" "Installs nothing; nothing to undo"
-_msg pk_upgrade "upgrade — instalar atualizações" "upgrade — install updates"
-_msg pk_upgrade_d "Guarda versões antes e permite reverter" "Records versions first and can be reverted"
-_msg pk_both "ambas — índice e atualizações" "both — index and updates"
-_msg pk_both_d "update seguido de upgrade" "update followed by upgrade"
-_msg pk_check "Ver se há atualizações" "Check for updates"
-_msg pk_check_d "Só consulta, não altera nada" "Read-only check"
-_msg pk_undo "Reverter uma operação" "Undo an operation"
-_msg pk_undo_d "Escolhe qual das operações registadas desfazer" "Choose which recorded operation to undo"
-_msg pk_undo_none "Ainda não há operações de pacotes registadas." "No package operations recorded yet."
+  "The operation failed (exit code %s).\n\nLog: %s\n\nAnything already installed can be reverted under 'Undo an operation'." \
+  "L'opération a échoué (code de sortie %s).\n\nJournal : %s\n\nCe qui a déjà été installé peut être annulé dans 'Annuler une opération'." "La operación falló (código de salida %s).\n\nRegistro: %s\n\nLo ya instalado se puede deshacer en 'Deshacer una operación'."
+_msg pk_update "update — atualizar só o índice" "update — refresh the index only" \
+  "update — rafraîchir l'index seulement" "update — refrescar solo el índice"
+_msg pk_update_d "Não instala nada; não há nada para reverter" "Installs nothing; nothing to undo" \
+  "N'installe rien ; rien à annuler" "No instala nada; nada que deshacer"
+_msg pk_upgrade "upgrade — instalar atualizações" "upgrade — install updates" \
+  "upgrade — installer les mises à jour" "upgrade — instalar actualizaciones"
+_msg pk_upgrade_d "Guarda versões antes e permite reverter" "Records versions first and can be reverted" \
+  "Enregistre les versions et peut être annulé" "Registra las versiones y se puede deshacer"
+_msg pk_both "ambas — índice e atualizações" "both — index and updates" \
+  "les deux — index et mises à jour" "ambas — índice y actualizaciones"
+_msg pk_both_d "update seguido de upgrade" "update followed by upgrade" \
+  "update suivi de upgrade" "update seguido de upgrade"
+_msg pk_check "Ver se há atualizações" "Check for updates" \
+  "Vérifier les mises à jour" "Comprobar actualizaciones"
+_msg pk_check_d "Só consulta, não altera nada" "Read-only check" \
+  "Vérification en lecture seule" "Comprobación de solo lectura"
+_msg pk_undo "Reverter uma operação" "Undo an operation" \
+  "Annuler une opération" "Deshacer una operación"
+_msg pk_undo_d "Escolhe qual das operações registadas desfazer" "Choose which recorded operation to undo" \
+  "Choisir quelle opération enregistrée annuler" "Elegir qué operación registrada deshacer"
+_msg pk_undo_none "Ainda não há operações de pacotes registadas." "No package operations recorded yet." \
+  "Aucune opération de paquets enregistrée pour l'instant." "Aún no hay operaciones de paquetes registradas."
 _msg pk_undo_text "Escolhe a operação a reverter. 'update' não alterou pacotes; 'upgrade' reverte às versões anteriores." \
-  "Choose the operation to revert. 'update' changed no packages; 'upgrade' goes back to the previous versions."
-_msg pk_undo_item "%s pacote(s)" "%s package(s)"
+  "Choose the operation to revert. 'update' changed no packages; 'upgrade' goes back to the previous versions." \
+  "Choisissez l'opération à annuler. 'update' n'a changé aucun paquet ; 'upgrade' revient aux versions précédentes." "Elige la operación a deshacer. 'update' no cambió paquetes; 'upgrade' vuelve a las versiones anteriores."
+_msg pk_undo_item "%s pacote(s)" "%s package(s)" \
+  "%s paquet(s)" "%s paquete(s)"
 _msg pk_undo_what "Vou reverter a operação registada em:\n\n%s\n\nUso 'apt-get install --allow-downgrades pkg=versão' ou 'dnf history undo'. Se já não for possível (pacote removido do repositório), o log diz o que falhou." \
-  "I will revert the operation recorded in:\n\n%s\n\nUsing 'apt-get install --allow-downgrades pkg=version' or 'dnf history undo'. If it is no longer possible (package gone from the repo) the log says what failed."
-_msg pk_undo_done "Operação revertida. Vê o log para os detalhes." "Operation reverted. See the log for details."
-_msg pk_undo_fail "Não consegui reverter tudo. Vê o log: %s" "Could not revert everything. See the log: %s"
-_msg pk_uptodate "Não há atualizações disponíveis." "No updates available."
+  "I will revert the operation recorded in:\n\n%s\n\nUsing 'apt-get install --allow-downgrades pkg=version' or 'dnf history undo'. If it is no longer possible (package gone from the repo) the log says what failed." \
+  "Je vais annuler l'opération enregistrée dans :\n\n%s\n\nAvec 'apt-get install --allow-downgrades pkg=version' ou 'dnf history undo'. Si ce n'est plus possible (paquet disparu du dépôt), le journal dit ce qui a échoué." "Voy a deshacer la operación registrada en:\n\n%s\n\nCon 'apt-get install --allow-downgrades pkg=version' o 'dnf history undo'. Si ya no es posible (el paquete desapareció del repositorio), el registro dice qué falló."
+_msg pk_undo_done "Operação revertida. Vê o log para os detalhes." "Operation reverted. See the log for details." \
+  "Opération annulée. Voir le journal pour les détails." "Operación deshecha. Ver el registro para más detalles."
+_msg pk_undo_fail "Não consegui reverter tudo. Vê o log: %s" "Could not revert everything. See the log: %s" \
+  "Impossible de tout annuler. Voir le journal : %s" "No se pudo deshacer todo. Ver el registro: %s"
+_msg pk_uptodate "Não há atualizações disponíveis." "No updates available." \
+  "Aucune mise à jour disponible." "No hay actualizaciones disponibles."
 _msg pk_avail "Há atualizações disponíveis. Usa 'upgrade' ou 'ambas' para as instalar." \
-  "Updates are available. Use 'upgrade' or 'both' to install them."
+  "Updates are available. Use 'upgrade' or 'both' to install them." \
+  "Des mises à jour sont disponibles. Utilisez 'upgrade' ou 'les deux' pour les installer." "Hay actualizaciones disponibles. Usa 'upgrade' o 'ambas' para instalarlas."
 _msg pk_check_sim "Simulação: não consulto o índice real. A opção 'upgrade' mostraria aqui se há pacotes a atualizar." \
-  "Simulation: I do not query the real index. The 'upgrade' option would show here whether packages need updating."
+  "Simulation: I do not query the real index. The 'upgrade' option would show here whether packages need updating." \
+  "Simulation : je n'interroge pas le vrai index. L'option 'upgrade' indiquerait ici si des paquets doivent être mis à jour." "Simulación: no consulto el índice real. La opción 'upgrade' mostraría aquí si hay paquetes por actualizar."
 
-_msg f2b_title "fail2ban" "fail2ban"
+_msg f2b_title "fail2ban" "fail2ban" \
+  "fail2ban" "fail2ban"
 _msg f2b_what "O fail2ban lê os logs do SSH e bane temporariamente IPs que falham muitas vezes.\n\nVou instalar (apt), criar /etc/fail2ban/jail.d/sshd.local com:\n\n  port = %s, maxretry = 5, bantime = 1h\n\ne reiniciar o serviço." \
-  "fail2ban reads SSH logs and temporarily bans IPs that fail many times.\n\nI will install it (apt), create /etc/fail2ban/jail.d/sshd.local with:\n\n  port = %s, maxretry = 5, bantime = 1h\n\nand restart the service."
+  "fail2ban reads SSH logs and temporarily bans IPs that fail many times.\n\nI will install it (apt), create /etc/fail2ban/jail.d/sshd.local with:\n\n  port = %s, maxretry = 5, bantime = 1h\n\nand restart the service." \
+  "fail2ban lit les journaux SSH et bannit temporairement les IP qui échouent plusieurs fois.\n\nJe vais l'installer (apt), créer /etc/fail2ban/jail.d/sshd.local avec :\n\n  port = %s, maxretry = 5, bantime = 1h\n\net redémarrer le service." "fail2ban lee los registros de SSH y bloquea temporalmente las IP que fallan muchas veces.\n\nVoy a instalarlo (apt), crear /etc/fail2ban/jail.d/sshd.local con:\n\n  port = %s, maxretry = 5, bantime = 1h\n\ny reiniciar el servicio."
 _msg f2b_done "fail2ban ativo na porta %s.\nVer bans:  sudo fail2ban-client status sshd" \
-  "fail2ban active on port %s.\nSee bans:  sudo fail2ban-client status sshd"
+  "fail2ban active on port %s.\nSee bans:  sudo fail2ban-client status sshd" \
+  "fail2ban actif sur le port %s.\nVoir les bannissements :  sudo fail2ban-client status sshd" "fail2ban activo en el puerto %s.\nVer bloqueos:  sudo fail2ban-client status sshd"
 _msg f2b_fail "Não consegui instalar/ativar o fail2ban. Vê:  systemctl status fail2ban" \
-  "Could not install/enable fail2ban. Check:  systemctl status fail2ban"
+  "Could not install/enable fail2ban. Check:  systemctl status fail2ban" \
+  "Impossible d'installer/activer fail2ban. Vérifiez :  systemctl status fail2ban" "No se pudo instalar/activar fail2ban. Comprueba:  systemctl status fail2ban"
 
-_msg up_title "Atualizações automáticas" "Automatic updates"
+_msg up_title "Atualizações automáticas" "Automatic updates" \
+  "Mises à jour automatiques" "Actualizaciones automáticas"
 _msg up_what "Vou instalar o unattended-upgrades e ativar a instalação automática de atualizações de segurança.\n\nNão reinicia o servidor sozinho; só instala correções." \
-  "I will install unattended-upgrades and enable automatic security updates.\n\nIt does not reboot on its own; it only installs fixes."
-_msg up_done "Atualizações de segurança automáticas ativas." "Automatic security updates enabled."
+  "I will install unattended-upgrades and enable automatic security updates.\n\nIt does not reboot on its own; it only installs fixes." \
+  "Je vais installer unattended-upgrades et activer les mises à jour de sécurité automatiques.\n\nIl ne redémarre pas tout seul ; il installe seulement les correctifs." "Voy a instalar unattended-upgrades y activar las actualizaciones de seguridad automáticas.\n\nNo reinicia por su cuenta; solo instala los parches."
+_msg up_done "Atualizações de segurança automáticas ativas." "Automatic security updates enabled." \
+  "Mises à jour de sécurité automatiques activées." "Actualizaciones de seguridad automáticas activadas."
 _msg up_what_rhel "Vou instalar e ativar o %s nesta distro da família RHEL.\n\nEle aplica as atualizações sozinho (apply_updates = yes) e não reinicia o servidor.\n\nNo dnf é um timer (dnf-automatic.timer); no yum é um serviço (yum-cron)." \
-  "I will install and enable %s on this RHEL-family distro.\n\nIt applies updates on its own (apply_updates = yes) and does not reboot the server.\n\nOn dnf it is a timer (dnf-automatic.timer); on yum it is a service (yum-cron)."
+  "I will install and enable %s on this RHEL-family distro.\n\nIt applies updates on its own (apply_updates = yes) and does not reboot the server.\n\nOn dnf it is a timer (dnf-automatic.timer); on yum it is a service (yum-cron)." \
+  "Je vais installer et activer %s sur cette distribution de la famille RHEL.\n\nIl applique les mises à jour de lui-même (apply_updates = yes) et ne redémarre pas le serveur.\n\nSur dnf c'est un timer (dnf-automatic.timer) ; sur yum c'est un service (yum-cron)." "Voy a instalar y activar %s en esta distro de la familia RHEL.\n\nAplica las actualizaciones por su cuenta (apply_updates = yes) y no reinicia el servidor.\n\nEn dnf es un timer (dnf-automatic.timer); en yum es un servicio (yum-cron)."
 _msg up_done_rhel "%s ativo. Vê o log em /var/log/dnf-automatic.log ou /var/log/yum.log." \
-  "%s active. See /var/log/dnf-automatic.log or /var/log/yum.log."
+  "%s active. See /var/log/dnf-automatic.log or /var/log/yum.log." \
+  "%s actif. Voir /var/log/dnf-automatic.log ou /var/log/yum.log." "%s activo. Ver /var/log/dnf-automatic.log o /var/log/yum.log."
 _msg up_fail "Não consegui ativar as atualizações automáticas. Vê:  systemctl status dnf-automatic.timer  (ou yum-cron)" \
-  "Could not enable automatic updates. Check:  systemctl status dnf-automatic.timer  (or yum-cron)"
+  "Could not enable automatic updates. Check:  systemctl status dnf-automatic.timer  (or yum-cron)" \
+  "Impossible d'activer les mises à jour automatiques. Vérifiez :  systemctl status dnf-automatic.timer  (ou yum-cron)" "No se pudieron activar las actualizaciones automáticas. Comprueba:  systemctl status dnf-automatic.timer  (o yum-cron)"
 
-_msg tune_title "Afinação do sshd" "sshd tuning"
+_msg tune_title "Afinação do sshd" "sshd tuning" \
+  "Réglages sshd" "Ajustes de sshd"
 _msg tune_what "Vou acrescentar ao 99-hardening.conf:\n\n  MaxAuthTries 3            (3 tentativas por ligação)\n  LoginGraceTime 30         (30 s para autenticar)\n  X11Forwarding no          (sem gráficos por SSH)\n  ClientAliveInterval 300   (deteta ligações mortas)\n  ClientAliveCountMax 2" \
-  "I will add to 99-hardening.conf:\n\n  MaxAuthTries 3            (3 attempts per connection)\n  LoginGraceTime 30         (30s to authenticate)\n  X11Forwarding no          (no X11 over SSH)\n  ClientAliveInterval 300   (drops dead connections)\n  ClientAliveCountMax 2"
-_msg tune_done "Afinação aplicada e validada." "Tuning applied and validated."
+  "I will add to 99-hardening.conf:\n\n  MaxAuthTries 3            (3 attempts per connection)\n  LoginGraceTime 30         (30s to authenticate)\n  X11Forwarding no          (no X11 over SSH)\n  ClientAliveInterval 300   (drops dead connections)\n  ClientAliveCountMax 2" \
+  "Je vais ajouter à 99-hardening.conf :\n\n  MaxAuthTries 3            (3 tentatives par connexion)\n  LoginGraceTime 30         (30 s pour s'authentifier)\n  X11Forwarding no          (pas de X11 via SSH)\n  ClientAliveInterval 300   (coupe les connexions mortes)\n  ClientAliveCountMax 2" "Voy a añadir a 99-hardening.conf:\n\n  MaxAuthTries 3            (3 intentos por conexión)\n  LoginGraceTime 30         (30 s para autenticarse)\n  X11Forwarding no          (sin X11 por SSH)\n  ClientAliveInterval 300   (corta conexiones muertas)\n  ClientAliveCountMax 2"
+_msg tune_done "Afinação aplicada e validada." "Tuning applied and validated." \
+  "Réglages appliqués et validés." "Ajustes aplicados y validados."
 
-_msg allow_title "AllowUsers" "AllowUsers"
+_msg allow_title "AllowUsers" "AllowUsers" \
+  "AllowUsers" "AllowUsers"
 _msg allow_what "Ao definir AllowUsers, só os nomes listados conseguem entrar por SSH. Todos os outros são recusados, mesmo com chave válida.\n\nEscreve os utilizadores separados por espaços.\nUtilizador(es) atual(is): %s" \
-  "With AllowUsers only the listed names can log in over SSH. Everyone else is refused, even with a valid key.\n\nType the users separated by spaces.\nCurrent user(s): %s"
-_msg allow_bad "Utilizador(es) inexistente(s): %s\nNada foi alterado." "Unknown user(s): %s\nNothing was changed."
-_msg allow_done "AllowUsers = %s\nConfirma numa sessão nova antes de fechar esta." "AllowUsers = %s\nConfirm in a new session before closing this one."
+  "With AllowUsers only the listed names can log in over SSH. Everyone else is refused, even with a valid key.\n\nType the users separated by spaces.\nCurrent user(s): %s" \
+  "Avec AllowUsers, seuls les noms listés peuvent se connecter en SSH. Tous les autres sont refusés, même avec une clé valide.\n\nTapez les utilisateurs séparés par des espaces.\nUtilisateur(s) actuel(s) : %s" "Con AllowUsers solo pueden entrar por SSH los nombres listados. Todos los demás son rechazados, incluso con una clave válida.\n\nEscribe los usuarios separados por espacios.\nUsuario(s) actual(es): %s"
+_msg allow_bad "Utilizador(es) inexistente(s): %s\nNada foi alterado." "Unknown user(s): %s\nNothing was changed." \
+  "Utilisateur(s) inconnu(s) : %s\nRien n'a été modifié." "Usuario(s) desconocido(s): %s\nNo se cambió nada."
+_msg allow_done "AllowUsers = %s\nConfirma numa sessão nova antes de fechar esta." "AllowUsers = %s\nConfirm in a new session before closing this one." \
+  "AllowUsers = %s\nConfirmez dans une nouvelle session avant de fermer celle-ci." "AllowUsers = %s\nConfírmalo en una sesión nueva antes de cerrar esta."
 
-_msg undo_title "Desfazer" "Undo"
+_msg undo_title "Desfazer" "Undo" \
+  "Annuler" "Deshacer"
 _msg undo_what "Vou repor a configuração original:\n\n  • restaurar o sshd_config do último backup\n  • remover o 99-hardening.conf\n  • remover o override do ssh.socket (se existir)\n  • validar e reiniciar\n\nO fail2ban e a firewall não são desinstalados nem desativados (remove-os com o gestor de pacotes da distro). As atualizações de pacotes revertem-se no menu Atualizações." \
-  "I will restore the original configuration:\n\n  • restore sshd_config from the last backup\n  • remove 99-hardening.conf\n  • remove the ssh.socket override (if any)\n  • validate and restart\n\nfail2ban and the firewall are not uninstalled or disabled (remove them with the distro package manager). Package updates are reverted under the Updates menu."
-_msg undo_none "Não encontrei backups em %s. Nada a repor." "No backups found in %s. Nothing to restore."
-_msg undo_done "Configuração original reposta.\nBackup usado: %s" "Original configuration restored.\nBackup used: %s"
-_msg undo_fail "O sshd -t falhou depois de repor o backup:\n\n%s\n\nVê o log: %s" "sshd -t failed after restoring the backup:\n\n%s\n\nSee the log: %s"
+  "I will restore the original configuration:\n\n  • restore sshd_config from the last backup\n  • remove 99-hardening.conf\n  • remove the ssh.socket override (if any)\n  • validate and restart\n\nfail2ban and the firewall are not uninstalled or disabled (remove them with the distro package manager). Package updates are reverted under the Updates menu." \
+  "Je vais restaurer la configuration d'origine :\n\n  • restaurer sshd_config depuis la dernière sauvegarde\n  • supprimer 99-hardening.conf\n  • supprimer l'override ssh.socket (s'il existe)\n  • valider et redémarrer\n\nfail2ban et le pare-feu ne sont pas désinstallés ni désactivés (retirez-les avec le gestionnaire de paquets de la distribution). Les mises à jour de paquets s'annulent dans le menu Mises à jour." "Voy a restaurar la configuración original:\n\n  • restaurar sshd_config desde la última copia\n  • eliminar 99-hardening.conf\n  • eliminar el override de ssh.socket (si existe)\n  • validar y reiniciar\n\nfail2ban y el cortafuegos no se desinstalan ni se desactivan (quítalos con el gestor de paquetes de la distro). Las actualizaciones de paquetes se deshacen en el menú Actualizaciones."
+_msg undo_none "Não encontrei backups em %s. Nada a repor." "No backups found in %s. Nothing to restore." \
+  "Aucune sauvegarde trouvée dans %s. Rien à restaurer." "No hay copias en %s. Nada que restaurar."
+_msg undo_done "Configuração original reposta.\nBackup usado: %s" "Original configuration restored.\nBackup used: %s" \
+  "Configuration d'origine restaurée.\nSauvegarde utilisée : %s" "Configuración original restaurada.\nCopia usada: %s"
+_msg undo_fail "O sshd -t falhou depois de repor o backup:\n\n%s\n\nVê o log: %s" "sshd -t failed after restoring the backup:\n\n%s\n\nSee the log: %s" \
+  "sshd -t a échoué après la restauration de la sauvegarde :\n\n%s\n\nVoir le journal : %s" "sshd -t falló tras restaurar la copia:\n\n%s\n\nVer el registro: %s"
 _msg undo_prev "O estado anterior a este desfazer ficou guardado em:\n%s" \
-  "The state before this undo was saved in:\n%s"
+  "The state before this undo was saved in:\n%s" \
+  "L'état avant cette annulation a été enregistré dans :\n%s" "El estado anterior a este deshacer se guardó en:\n%s"
 
-_msg st_title "Estado do SSH" "SSH status"
-_msg st_summary "%s verificações: %s OK, %s em falta, %s avisos." "%s checks: %s OK, %s missing, %s warnings."
+_msg st_title "Estado do SSH" "SSH status" \
+  "État SSH" "Estado de SSH"
+_msg st_summary "%s verificações: %s OK, %s em falta, %s avisos." "%s checks: %s OK, %s missing, %s warnings." \
+  "%s contrôles : %s OK, %s en échec, %s avertissements." "%s comprobaciones: %s OK, %s en fallo, %s avisos."
 _msg st_summary_partial "%s verificações: %s OK, %s em falta, %s avisos — sem root não dá para concluir (código 3)." \
-  "%s checks: %s OK, %s missing, %s warnings — cannot conclude without root (exit code 3)."
-_msg st_all_ok "Tudo em ordem. Bom trabalho." "Everything is in order. Good job."
-_msg st_fix "Corre 'Aplicar tudo' ou os passos em falta no menu." "Run 'Apply everything' or the missing steps in the menu."
-_msg st_dropin "Ficheiro 99-hardening.conf" "99-hardening.conf file"
-_msg st_port "Porta SSH efetiva é %s" "Effective SSH port is %s"
-_msg st_port_bad "Porta SSH efetiva é %s (esperado %s)" "Effective SSH port is %s (expected %s)"
-_msg st_root "Login de root desativado" "Root login disabled"
-_msg st_root_bad "Login de root permitido (%s)" "Root login allowed (%s)"
-_msg st_pass "Passwords desativadas" "Passwords disabled"
-_msg st_pass_bad "Passwords aceites (%s)" "Passwords accepted (%s)"
-_msg st_kbd "Autenticação interativa desativada" "Keyboard-interactive disabled"
-_msg st_kbd_bad "Autenticação interativa ativa (%s)" "Keyboard-interactive active (%s)"
-_msg st_pubkey "Autenticação por chave ativa" "Public key authentication on"
-_msg st_pubkey_bad "Autenticação por chave desativada" "Public key authentication off"
-_msg st_syntax "Sintaxe do sshd válida" "sshd syntax valid"
-_msg st_syntax_bad "Sintaxe do sshd com erros" "sshd syntax errors"
-_msg st_noroot "%s: não verificável sem root" "%s: cannot check without root"
-_msg st_syntax_noroot "Sintaxe do sshd: não verificável sem root" "sshd syntax: cannot check without root"
+  "%s checks: %s OK, %s missing, %s warnings — cannot conclude without root (exit code 3)." \
+  "%s contrôles : %s OK, %s en échec, %s avertissements — impossible de conclure sans root (code 3)." "%s comprobaciones: %s OK, %s en fallo, %s avisos — no se puede concluir sin root (código 3)."
+_msg st_all_ok "Tudo em ordem. Bom trabalho." "Everything is in order. Good job." \
+  "Tout est en ordre. Bon travail." "Todo está en orden. Buen trabajo."
+_msg st_fix "Corre 'Aplicar tudo' ou os passos em falta no menu." "Run 'Apply everything' or the missing steps in the menu." \
+  "Lancez 'Tout appliquer' ou les étapes manquantes dans le menu." "Ejecuta 'Aplicar todo' o los pasos que faltan en el menú."
+_msg st_dropin "Ficheiro 99-hardening.conf" "99-hardening.conf file" \
+  "Fichier 99-hardening.conf" "Fichero 99-hardening.conf"
+_msg st_port "Porta SSH efetiva é %s" "Effective SSH port is %s" \
+  "Port SSH effectif : %s" "Puerto SSH efectivo: %s"
+_msg st_port_bad "Porta SSH efetiva é %s (esperado %s)" "Effective SSH port is %s (expected %s)" \
+  "Port SSH effectif : %s (attendu %s)" "Puerto SSH efectivo: %s (se esperaba %s)"
+_msg st_root "Login de root desativado" "Root login disabled" \
+  "Connexion root désactivée" "Login de root desactivado"
+_msg st_root_bad "Login de root permitido (%s)" "Root login allowed (%s)" \
+  "Connexion root autorisée (%s)" "Login de root permitido (%s)"
+_msg st_pass "Passwords desativadas" "Passwords disabled" \
+  "Mots de passe désactivés" "Contraseñas desactivadas"
+_msg st_pass_bad "Passwords aceites (%s)" "Passwords accepted (%s)" \
+  "Mots de passe acceptés (%s)" "Contraseñas aceptadas (%s)"
+_msg st_kbd "Autenticação interativa desativada" "Keyboard-interactive disabled" \
+  "Keyboard-interactive désactivé" "Keyboard-interactive desactivado"
+_msg st_kbd_bad "Autenticação interativa ativa (%s)" "Keyboard-interactive active (%s)" \
+  "Keyboard-interactive actif (%s)" "Keyboard-interactive activo (%s)"
+_msg st_pubkey "Autenticação por chave ativa" "Public key authentication on" \
+  "Authentification par clé publique active" "Autenticación con clave pública activa"
+_msg st_pubkey_bad "Autenticação por chave desativada" "Public key authentication off" \
+  "Authentification par clé publique inactive" "Autenticación con clave pública desactivada"
+_msg st_syntax "Sintaxe do sshd válida" "sshd syntax valid" \
+  "Syntaxe sshd valide" "Sintaxis de sshd válida"
+_msg st_syntax_bad "Sintaxe do sshd com erros" "sshd syntax errors" \
+  "Erreurs de syntaxe sshd" "Errores de sintaxis en sshd"
+_msg st_noroot "%s: não verificável sem root" "%s: cannot check without root" \
+  "%s : impossible à vérifier sans root" "%s: no se puede comprobar sin root"
+_msg st_syntax_noroot "Sintaxe do sshd: não verificável sem root" "sshd syntax: cannot check without root" \
+  "Syntaxe sshd : impossible à vérifier sans root" "Sintaxis de sshd: no se puede comprobar sin root"
 _msg st_noroot_hint "Corre este comando como root para verificares a configuração completa: sudo %s --status" \
-  "Run this command as root for the full check: sudo %s --status"
-_msg st_distro "Distro: %s · pacotes: %s · firewall: %s · SELinux: %s" "Distro: %s · packages: %s · firewall: %s · SELinux: %s"
-_msg st_fw "%s ativo, regra para %s" "%s active, rule for %s"
-_msg st_fw_partial "%s ativo mas sem regra para %s" "%s active but no rule for %s"
-_msg st_fw_off "%s inativo (firewall não protege)" "%s inactive (firewall is not protecting)"
-_msg st_fw_none "Sem firewall instalado (ufw ou firewalld)" "No firewall installed (ufw or firewalld)"
-_msg st_selinux_enf "SELinux Enforcing: %s etiquetada" "SELinux Enforcing: %s labelled"
-_msg st_selinux_bad "SELinux Enforcing: porta %s sem etiqueta ssh_port_t" "SELinux Enforcing: port %s not labelled ssh_port_t"
-_msg st_f2b "fail2ban ativo" "fail2ban active"
-_msg st_f2b_bad "fail2ban não ativo" "fail2ban not active"
-_msg st_up "Atualizações automáticas ativas" "Automatic updates enabled"
-_msg st_up_rhel "Atualizações automáticas ativas (%s)" "Automatic updates enabled (%s)"
-_msg st_up_bad "Atualizações automáticas em falta" "Automatic updates missing"
-_msg distro_nopkg "nenhum" "none"
-_msg distro_nofw "nenhum" "none"
-_msg st_socket "ssh.socket com override para %s" "ssh.socket overridden to %s"
-_msg st_socket_bad "ssh.socket ativo sem override (Port seria ignorado)" "ssh.socket active without override (Port would be ignored)"
-_msg st_socket_off "ssh.socket não usado (modo clássico do sshd)" "ssh.socket not used (classic sshd mode)"
-_msg st_key "Chave SSH de %s presente" "SSH key for %s present"
-_msg st_key_bad "Sem chave SSH para %s — não desatives passwords" "No SSH key for %s — do not disable passwords"
-_msg st_reading "A ler a configuração (pode pedir sudo)..." "Reading the configuration (may require sudo)..."
+  "Run this command as root for the full check: sudo %s --status" \
+  "Lancez cette commande en root pour la vérification complète : sudo %s --status" "Ejecuta este comando como root para la comprobación completa: sudo %s --status"
+_msg st_distro "Distro: %s · pacotes: %s · firewall: %s · SELinux: %s" "Distro: %s · packages: %s · firewall: %s · SELinux: %s" \
+  "Distribution : %s · paquets : %s · pare-feu : %s · SELinux : %s" "Distro: %s · paquetes: %s · cortafuegos: %s · SELinux: %s"
+_msg st_fw "%s ativo, regra para %s" "%s active, rule for %s" \
+  "%s actif, règle pour %s" "%s activo, regla para %s"
+_msg st_fw_partial "%s ativo mas sem regra para %s" "%s active but no rule for %s" \
+  "%s actif mais aucune règle pour %s" "%s activo pero sin regla para %s"
+_msg st_fw_off "%s inativo (firewall não protege)" "%s inactive (firewall is not protecting)" \
+  "%s inactif (le pare-feu ne protège pas)" "%s inactivo (el cortafuegos no protege)"
+_msg st_fw_none "Sem firewall instalado (ufw ou firewalld)" "No firewall installed (ufw or firewalld)" \
+  "Aucun pare-feu installé (ufw ou firewalld)" "Ningún cortafuegos instalado (ufw o firewalld)"
+_msg st_selinux_enf "SELinux Enforcing: %s etiquetada" "SELinux Enforcing: %s labelled" \
+  "SELinux Enforcing : %s étiqueté" "SELinux Enforcing: %s etiquetado"
+_msg st_selinux_bad "SELinux Enforcing: porta %s sem etiqueta ssh_port_t" "SELinux Enforcing: port %s not labelled ssh_port_t" \
+  "SELinux Enforcing : port %s non étiqueté ssh_port_t" "SELinux Enforcing: puerto %s sin etiquetar ssh_port_t"
+_msg st_f2b "fail2ban ativo" "fail2ban active" \
+  "fail2ban actif" "fail2ban activo"
+_msg st_f2b_bad "fail2ban não ativo" "fail2ban not active" \
+  "fail2ban inactif" "fail2ban inactivo"
+_msg st_up "Atualizações automáticas ativas" "Automatic updates enabled" \
+  "Mises à jour automatiques activées" "Actualizaciones automáticas activadas"
+_msg st_up_rhel "Atualizações automáticas ativas (%s)" "Automatic updates enabled (%s)" \
+  "Mises à jour automatiques activées (%s)" "Actualizaciones automáticas activadas (%s)"
+_msg st_up_bad "Atualizações automáticas em falta" "Automatic updates missing" \
+  "Mises à jour automatiques absentes" "Faltan las actualizaciones automáticas"
+_msg distro_nopkg "nenhum" "none" \
+  "aucun" "ninguno"
+_msg distro_nofw "nenhum" "none" \
+  "aucun" "ninguno"
+_msg st_socket "ssh.socket com override para %s" "ssh.socket overridden to %s" \
+  "ssh.socket remplacé par %s" "ssh.socket sobrescrito a %s"
+_msg st_socket_bad "ssh.socket ativo sem override (Port seria ignorado)" "ssh.socket active without override (Port would be ignored)" \
+  "ssh.socket actif sans override (Port serait ignoré)" "ssh.socket activo sin override (Port se ignoraría)"
+_msg st_socket_off "ssh.socket não usado (modo clássico do sshd)" "ssh.socket not used (classic sshd mode)" \
+  "ssh.socket non utilisé (mode sshd classique)" "ssh.socket no se usa (modo sshd clásico)"
+_msg st_key "Chave SSH de %s presente" "SSH key for %s present" \
+  "Clé SSH de %s présente" "Clave SSH de %s presente"
+_msg st_key_bad "Sem chave SSH para %s — não desatives passwords" "No SSH key for %s — do not disable passwords" \
+  "Aucune clé SSH pour %s — ne désactivez pas les mots de passe" "Sin clave SSH para %s — no desactives las contraseñas"
+_msg st_reading "A ler a configuração (pode pedir sudo)..." "Reading the configuration (may require sudo)..." \
+  "Lecture de la configuration (peut nécessiter sudo)..." "Leyendo la configuración (puede requerir sudo)..."
 
 # Auditoria de escalada: rótulos e resultados (só leitura)
 _msg esc_noroot "Escalada: auditoria parcial (sem root só parte é legível)" \
-  "Escalation: partial audit (without root only part is readable)"
+  "Escalation: partial audit (without root only part is readable)" \
+  "Escalade : audit partiel (sans root, seule une partie est lisible)" "Escalada: auditoría parcial (sin root solo se lee una parte)"
 _msg esc_sudo_ok "sudo: sem NOPASSWD nem comandos de risco" \
-  "sudo: no NOPASSWD or risky commands"
+  "sudo: no NOPASSWD or risky commands" \
+  "sudo : aucun NOPASSWD ni commande risquée" "sudo: sin NOPASSWD ni comandos de riesgo"
 _msg esc_sudo_nopasswd "sudo: %s entrada(s) NOPASSWD (%s)" \
-  "sudo: %s NOPASSWD entr(ies) (%s)"
+  "sudo: %s NOPASSWD entr(ies) (%s)" \
+  "sudo : %s entrée(s) NOPASSWD (%s)" "sudo: %s entrada(s) NOPASSWD (%s)"
 _msg esc_sudo_direct "sudo: %s NOPASSWD com shell/ALL (%s)" \
-  "sudo: %s NOPASSWD with shell/ALL (%s)"
+  "sudo: %s NOPASSWD with shell/ALL (%s)" \
+  "sudo : %s NOPASSWD avec shell/ALL (%s)" "sudo: %s NOPASSWD con shell/ALL (%s)"
 _msg esc_sudo_unread "sudo: sudoers não legível (precisa de root)" \
-  "sudo: sudoers not readable (needs root)"
-_msg esc_suid_ok "SUID/SGID: %s binários esperados" "SUID/SGID: %s expected binaries"
-_msg esc_suid_bad "SUID/SGID abusáveis: %s" "SUID/SGID abusable: %s"
-_msg esc_suid_odd "SUID/SGID sem pacote de origem: %s" "SUID/SGID not owned by a package: %s"
-_msg esc_cron_ok "cron/timers: nada gravável por outros" "cron/timers: nothing writable by others"
-_msg esc_cron_bad "cron/timers graváveis por outros: %s" "cron/timers writable by others: %s"
-_msg esc_caps_ok "Capabilities: nenhuma perigosa" "Capabilities: none dangerous"
-_msg esc_caps_bad "Capabilities perigosas: %s" "Dangerous capabilities: %s"
-_msg esc_caps_nogetc "Capabilities: getcap ausente (pacote libcap)" "Capabilities: getcap missing (libcap package)"
-_msg esc_sys_ok "Kernel: %s endurecidos" "Kernel: %s hardened"
+  "sudo: sudoers not readable (needs root)" \
+  "sudo : sudoers illisible (nécessite root)" "sudo: sudoers no legible (requiere root)"
+_msg esc_suid_ok "SUID/SGID: %s binários esperados" "SUID/SGID: %s expected binaries" \
+  "SUID/SGID : %s binaires attendus" "SUID/SGID: %s binarios esperados"
+_msg esc_suid_bad "SUID/SGID abusáveis: %s" "SUID/SGID abusable: %s" \
+  "SUID/SGID exploitables : %s" "SUID/SGID abusables: %s"
+_msg esc_suid_odd "SUID/SGID sem pacote de origem: %s" "SUID/SGID not owned by a package: %s" \
+  "SUID/SGID hors paquet : %s" "SUID/SGID sin paquete: %s"
+_msg esc_cron_ok "cron/timers: nada gravável por outros" "cron/timers: nothing writable by others" \
+  "cron/timers : rien de modifiable par d'autres" "cron/timers: nada escribible por otros"
+_msg esc_cron_bad "cron/timers graváveis por outros: %s" "cron/timers writable by others: %s" \
+  "cron/timers modifiables par d'autres : %s" "cron/timers escribibles por otros: %s"
+_msg esc_caps_ok "Capabilities: nenhuma perigosa" "Capabilities: none dangerous" \
+  "Capabilities : aucune dangereuse" "Capabilities: ninguna peligrosa"
+_msg esc_caps_bad "Capabilities perigosas: %s" "Dangerous capabilities: %s" \
+  "Capabilities dangereuses : %s" "Capabilities peligrosas: %s"
+_msg esc_caps_nogetc "Capabilities: getcap ausente (pacote libcap)" "Capabilities: getcap missing (libcap package)" \
+  "Capabilities : getcap absent (paquet libcap)" "Capabilities: falta getcap (paquete libcap)"
+_msg esc_sys_ok "Kernel: %s endurecidos" "Kernel: %s hardened" \
+  "Noyau : %s durci" "Kernel: %s endurecido"
 _msg esc_sys_bad "Kernel: parâmetros fracos (%s)" "Kernel: weak settings (%s)" \
   "Noyau : paramètres faibles (%s)" "Kernel: parámetros débiles (%s)"
 
@@ -481,50 +718,79 @@ _msg v_sysctl "Endurecimento do kernel" "Kernel hardening" \
 _msg v_sysctl_d "/proc/sys (kptr, dmesg, perf, ptrace)" "/proc/sys (kptr, dmesg, perf, ptrace)" \
   "/proc/sys (kptr, dmesg, perf, ptrace)" "/proc/sys (kptr, dmesg, perf, ptrace)"
 _msg esc_proc_ok "Processos root: binários em caminhos de confiança" \
-  "Root processes: binaries in trusted paths"
+  "Root processes: binaries in trusted paths" \
+  "Processus root : binaires dans des chemins de confiance" "Procesos root: binarios en rutas de confianza"
 _msg esc_proc_bad "Processos root de caminhos graváveis: %s" \
-  "Root processes from writable paths: %s"
+  "Root processes from writable paths: %s" \
+  "Processus root depuis des chemins modifiables : %s" "Procesos root desde rutas escribibles: %s"
 _msg esc_cred_ok "Credenciais e chaves sem leitura por outros" \
-  "Credentials and keys not readable by others"
+  "Credentials and keys not readable by others" \
+  "Identifiants et clés non lisibles par d'autres" "Credenciales y claves no legibles por otros"
 _msg esc_cred_bad "Ficheiros sensíveis legíveis por outros: %s" \
-  "Sensitive files readable by others: %s"
+  "Sensitive files readable by others: %s" \
+  "Fichiers sensibles lisibles par d'autres : %s" "Ficheros sensibles legibles por otros: %s"
 _msg esc_cred_bak "Backups de ficheiros sensíveis legíveis por outros: %s" \
-  "Backups of sensitive files readable by others: %s"
+  "Backups of sensitive files readable by others: %s" \
+  "Sauvegardes de fichiers sensibles lisibles par d'autres : %s" "Copias de ficheros sensibles legibles por otros: %s"
 
 # Dicas de remediação: cada linha ❌/⚠️ do --status diz o que fazer a seguir.
 # São texto apenas — o relatório continua a não alterar nada.
-_msg hint_menu "→ menu: %s" "→ menu: %s"
-_msg hint_sub "→ menu: %s → %s" "→ menu: %s → %s"
-_msg hint_cmd "→ %s" "→ %s"
-_msg hint_root "→ corre com sudo para verificar" "→ run with sudo to check"
-_msg hint_unsup "nesta distro só o --status funciona" "on this distro only --status works"
-_msg hint_syntax "corrige o sshd_config e testa com sudo sshd -t" "fix sshd_config and test with sudo sshd -t"
-_msg hint_sudo "revê as entradas com sudo visudo" "review the entries with sudo visudo"
+_msg hint_menu "→ menu: %s" "→ menu: %s" \
+  "→ menu : %s" "→ menú: %s"
+_msg hint_sub "→ menu: %s → %s" "→ menu: %s → %s" \
+  "→ menu : %s → %s" "→ menú: %s → %s"
+_msg hint_cmd "→ %s" "→ %s" \
+  "→ %s" "→ %s"
+_msg hint_root "→ corre com sudo para verificar" "→ run with sudo to check" \
+  "→ lancez avec sudo pour vérifier" "→ ejecútalo con sudo para comprobar"
+_msg hint_unsup "nesta distro só o --status funciona" "on this distro only --status works" \
+  "sur cette distribution, seul --status fonctionne" "en esta distro solo funciona --status"
+_msg hint_syntax "corrige o sshd_config e testa com sudo sshd -t" "fix sshd_config and test with sudo sshd -t" \
+  "corrigez sshd_config et testez avec sudo sshd -t" "corrige sshd_config y prueba con sudo sshd -t"
+_msg hint_sudo "revê as entradas com sudo visudo" "review the entries with sudo visudo" \
+  "vérifiez les entrées avec sudo visudo" "revisa las entradas con sudo visudo"
 _msg hint_suid "confirma o pacote: dpkg -S <ficheiro> ou rpm -qf <ficheiro>" \
-  "check the package: dpkg -S <file> or rpm -qf <file>"
+  "check the package: dpkg -S <file> or rpm -qf <file>" \
+  "vérifiez le paquet : dpkg -S <fichier> ou rpm -qf <fichier>" "comprueba el paquete: dpkg -S <fichero> o rpm -qf <fichero>"
 _msg hint_cron "tira a escrita a outros: sudo chmod o-w <caminho>" \
-  "remove other-write: sudo chmod o-w <path>"
+  "remove other-write: sudo chmod o-w <path>" \
+  "retirez l'écriture pour les autres : sudo chmod o-w <chemin>" "quita la escritura de otros: sudo chmod o-w <ruta>"
 _msg hint_caps "remove a capability: sudo setcap -r <binário>" \
-  "drop the capability: sudo setcap -r <binary>"
-_msg hint_getcap "instala o pacote libcap2-bin" "install the libcap2-bin package"
+  "drop the capability: sudo setcap -r <binary>" \
+  "retirez la capability : sudo setcap -r <binaire>" "quita la capability: sudo setcap -r <binario>"
+_msg hint_getcap "instala o pacote libcap2-bin" "install the libcap2-bin package" \
+  "installez le paquet libcap2-bin" "instala el paquete libcap2-bin"
 _msg hint_sys "endurece em /etc/sysctl.d/99-hardening.conf e corre sudo sysctl --system" \
-  "harden in /etc/sysctl.d/99-hardening.conf and run sudo sysctl --system"
+  "harden in /etc/sysctl.d/99-hardening.conf and run sudo sysctl --system" \
+  "durcissez dans /etc/sysctl.d/99-hardening.conf puis sudo sysctl --system" "endurece en /etc/sysctl.d/99-hardening.conf y ejecuta sudo sysctl --system"
 _msg hint_proc "move o binário para /usr e reinicia o serviço" \
-  "move the binary to /usr and restart the service"
+  "move the binary to /usr and restart the service" \
+  "déplacez le binaire dans /usr et redémarrez le service" "mueve el binario a /usr y reinicia el servicio"
 _msg hint_cred "fecha as permissões: sudo chmod 600 <ficheiro>" \
-  "tighten permissions: sudo chmod 600 <file>"
+  "tighten permissions: sudo chmod 600 <file>" \
+  "resserrez les droits : sudo chmod 600 <fichier>" "ajusta los permisos: sudo chmod 600 <fichero>"
 _msg hint_cred_bak "remove o backup ou faz sudo chmod 600 <ficheiro>" \
-  "delete the backup or sudo chmod 600 <file>"
-_msg mon_esc_label "ESCALADA" "ESCALATION"
-_msg mon_esc_ok "sem vetores óbvios" "no obvious vectors"
-_msg mon_esc_crit "%s crítico(s)" "%s critical"
-_msg mon_esc_warn "%s aviso(s)" "%s warning(s)"
-_msg mon_esc_pending "auditoria em curso…" "audit in progress…"
+  "delete the backup or sudo chmod 600 <file>" \
+  "supprimez la sauvegarde ou sudo chmod 600 <fichier>" "borra la copia o ejecuta sudo chmod 600 <fichero>"
+_msg mon_esc_label "ESCALADA" "ESCALATION" \
+  "ESCALADE" "ESCALADA"
+_msg mon_esc_ok "sem vetores óbvios" "no obvious vectors" \
+  "aucun vecteur évident" "sin vectores evidentes"
+_msg mon_esc_crit "%s crítico(s)" "%s critical" \
+  "%s critique(s)" "%s crítico(s)"
+_msg mon_esc_warn "%s aviso(s)" "%s warning(s)" \
+  "%s avertissement(s)" "%s aviso(s)"
+_msg mon_esc_pending "auditoria em curso…" "audit in progress…" \
+  "audit en cours…" "auditoría en curso…"
 
-_msg log_note "Log: %s" "Log: %s"
-_msg restarting "A reiniciar o SSH..." "Restarting SSH..."
-_msg ok_done "Concluído." "Done."
-_msg cancelled "Cancelado. Nada foi alterado." "Cancelled. Nothing was changed."
+_msg log_note "Log: %s" "Log: %s" \
+  "Journal : %s" "Registro: %s"
+_msg restarting "A reiniciar o SSH..." "Restarting SSH..." \
+  "Redémarrage de SSH..." "Reiniciando SSH..."
+_msg ok_done "Concluído." "Done." \
+  "Terminé." "Hecho."
+_msg cancelled "Cancelado. Nada foi alterado." "Cancelled. Nothing was changed." \
+  "Annulé. Rien n'a été modifié." "Cancelado. No se cambió nada."
 
 # -----------------------------------------------------------------------------
 # Utilitários
@@ -615,9 +881,11 @@ ui_menu() { # title text "key|Label|Description"...
     [ "$mlist" -le "${#keys[@]}" ] || mlist="${#keys[@]}"
     [ "$mlist" -ge 4 ] || mlist=4
     if [ "$UI" = "whiptail" ]; then
-      ans="$(whiptail --title "$title" --menu "$text" "$mh" "$mw" "$mlist" "${args[@]}" 3>&1 1>&2 2>&3)" || return 1
+      ans="$(whiptail --title "$title" --ok-button "$(t b_ok)" --cancel-button "$(t b_cancel)" \
+        --menu "$text" "$mh" "$mw" "$mlist" "${args[@]}" 3>&1 1>&2 2>&3)" || return 1
     else
-      ans="$(dialog --title "$title" --menu "$text" "$mh" "$mw" "$mlist" "${args[@]}" 3>&1 1>&2 2>&3)" || return 1
+      ans="$(dialog --title "$title" --ok-label "$(t b_ok)" --cancel-label "$(t b_cancel)" \
+        --menu "$text" "$mh" "$mw" "$mlist" "${args[@]}" 3>&1 1>&2 2>&3)" || return 1
     fi
     for i in "${!keys[@]}"; do
       if [ "${labels[$i]}" = "$ans" ]; then printf '%s' "${keys[$i]}"; return 0; fi
@@ -645,9 +913,9 @@ ui_msgbox() { # title text
   local title="$1" text="$2" mh mw
   read -r mh mw <<< "$(ui_dims 22 80)"
   if [ "$UI" = "whiptail" ]; then
-    whiptail --title "$title" --msgbox "$text" "$mh" "$mw"
+    whiptail --title "$title" --ok-button "$(t b_ok)" --msgbox "$text" "$mh" "$mw"
   elif [ "$UI" = "dialog" ]; then
-    dialog --title "$title" --msgbox "$text" "$mh" "$mw"
+    dialog --title "$title" --ok-label "$(t b_ok)" --msgbox "$text" "$mh" "$mw"
   else
     printf '\n'
     ui_rule "$title"
@@ -662,9 +930,9 @@ ui_textbox() { # title text
   printf '%s\n' "$text" > "$f"
   read -r mh mw <<< "$(ui_dims 30 100)"
   if [ "$UI" = "whiptail" ]; then
-    whiptail --title "$title" --scrolltext --textbox "$f" "$mh" "$mw"
+    whiptail --title "$title" --ok-button "$(t b_ok)" --scrolltext --textbox "$f" "$mh" "$mw"
   elif [ "$UI" = "dialog" ]; then
-    dialog --title "$title" --textbox "$f" "$mh" "$mw"
+    dialog --title "$title" --ok-label "$(t b_ok)" --textbox "$f" "$mh" "$mw"
   else
     printf '\n'
     ui_rule "$title"
@@ -678,20 +946,18 @@ ui_yesno() { # title text [no]
   local title="$1" text="$2" def="${3:-yes}" ans mh mw
   read -r mh mw <<< "$(ui_dims 20 80)"
   if [ "$UI" = "whiptail" ]; then
-    whiptail --title "$title" --yesno "$text" "$mh" "$mw"
+    whiptail --title "$title" --yes-button "$(t b_yes)" --no-button "$(t b_no)" \
+      --yesno "$text" "$mh" "$mw"
     return $?
   elif [ "$UI" = "dialog" ]; then
-    dialog --title "$title" --yesno "$text" "$mh" "$mw"
+    dialog --title "$title" --yes-label "$(t b_yes)" --no-label "$(t b_no)" \
+      --yesno "$text" "$mh" "$mw"
     return $?
   fi
-  if [ "$def" = "no" ]; then
-    printf '\n%s%s%s\n%s [s/N] ' "$UI_H" "$title" "$UI_0" "$text"
-  else
-    printf '\n%s%s%s\n%s [S/n] ' "$UI_H" "$title" "$UI_0" "$text"
-  fi
+  printf '\n%s%s%s\n%s [%s/%s] ' "$UI_H" "$title" "$UI_0" "$text" "$(t b_y)" "$(t b_n)"
   read -r ans || return 1
   ans="${ans:-$def}"
-  case "$ans" in s|S|y|Y|sim|yes) return 0;; *) return 1;; esac
+  case "$ans" in s|S|y|Y|o|O|sim|yes|oui|si|sí) return 0;; *) return 1;; esac
 }
 
 ui_input() { # title prompt default
@@ -2438,17 +2704,25 @@ status_mode() { # 0 = sem falhas, 1 = falhas, 3 = não concluído (sem root)
 # Monitor — dashboard de só leitura (CPU, memória, disco, rede, processos)
 #   sshield.sh --monitor      (não precisa de root, não altera nada)
 # -----------------------------------------------------------------------------
-_msg mon_hist "histórico" "history"
-_msg mon_cores "núcleos" "cores"
-_msg mon_procs "PROCESSOS · por CPU" "PROCESSES · by CPU"
-_msg mon_idle "sem operações do SSHield a correr" "no SSHield work running"
+_msg mon_hist "histórico" "history" \
+  "historique" "historial"
+_msg mon_cores "núcleos" "cores" \
+  "cœurs" "núcleos"
+_msg mon_procs "PROCESSOS · por CPU" "PROCESSES · by CPU" \
+  "PROCESSUS · par CPU" "PROCESOS · por CPU"
+_msg mon_idle "sem operações do SSHield a correr" "no SSHield work running" \
+  "aucun travail SSHield en cours" "ninguna tarea de SSHield en marcha"
 _msg mon_hint "q sair    + / - intervalo (%ss)    r limpar histórico" \
-  "q quit    + / - refresh (%ss)    r reset history"
-_msg mon_act_label "ATIVO" "ACTIVE"
+  "q quit    + / - refresh (%ss)    r reset history" \
+  "q quitter    + / - rafraîchir (%ss)    r réinitialiser l'historique" "q salir    + / - refrescar (%ss)    r borrar el historial"
+_msg mon_act_label "ATIVO" "ACTIVE" \
+  "ACTIF" "ACTIVO"
 _msg mon_missing "O monitor precisa de /proc. Corre num Linux com um terminal." \
-  "The monitor needs /proc. Run it on Linux, in a terminal."
+  "The monitor needs /proc. Run it on Linux, in a terminal." \
+  "Le moniteur a besoin de /proc. Lancez-le sous Linux, dans un terminal." "El monitor necesita /proc. Ejecútalo en Linux, en un terminal."
 _msg menu_monitor "Monitor: ./sshield.sh --monitor (noutro terminal)" \
-  "Monitor: ./sshield.sh --monitor (other terminal)"
+  "Monitor: ./sshield.sh --monitor (other terminal)" \
+  "Moniteur : ./sshield.sh --monitor (autre terminal)" "Monitor: ./sshield.sh --monitor (otro terminal)"
 
 MON_INTERVAL="${MON_INTERVAL:-2}"
 MON_PROC_ROOT="${MON_PROC_ROOT:-/proc}"

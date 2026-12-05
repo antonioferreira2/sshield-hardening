@@ -66,7 +66,7 @@ sudo ./sshield.sh --version
 sudo ./sshield.sh --help
 ```
 
-A interface é em **inglês por omissão**, com `pt`, `fr` e `es` selecionáveis (`--lang` ou a opção 14 do menu, que roda en → pt → fr → es). O resumo de vectores está traduzido nas quatro línguas e o resto do programa em inglês e português; em `fr` e `es`, o que ainda não tem tradução aparece em inglês.
+A interface é em **inglês por omissão**, com `pt`, `fr` e `es` selecionáveis (`--lang` ou a opção 14 do menu, que roda en → pt → fr → es). O menu, os diálogos, o relatório de estado, a auditoria de escalada e o monitor estão traduzidos nas quatro línguas, incluindo os botões do whiptail; o que não tiver tradução cai para inglês.
 
 ## Monitor ao vivo
 
