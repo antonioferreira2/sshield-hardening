@@ -161,10 +161,10 @@ _msg m_undo "Desfazer (repor backup)" "Undo (restore backup)" \
   "Annuler (restaurer la sauvegarde)" "Deshacer (restaurar copia)"
 _msg m_undo_d "Volta à configuração original" "Back to the original configuration" \
   "Retour à la configuration d'origine" "Vuelve a la configuración original"
-_msg m_lang "Idioma: English / português / français / español" \
-  "Language: English / português / français / español" \
-  "Langue : English / português / français / español" \
-  "Idioma: English / português / français / español"
+_msg m_lang "Idioma: português" "Language: English" \
+  "Langue : français" "Idioma: español"
+_msg m_lang_d "Roda en → pt → fr → es" "Cycles en → pt → fr → es" \
+  "Passe en → pt → fr → es" "Rota en → pt → fr → es"
 _msg m_exit "Sair" "Exit" \
   "Quitter" "Salir"
 _msg m_exit_d "Fechar o SSHield" "Close SSHield" \
@@ -875,8 +875,19 @@ ui_menu() { # title text "key|Label|Description"...
     descs+=("${rest#*|}")
   done
   if [ "$UI" = "whiptail" ] || [ "$UI" = "dialog" ]; then
-    for i in "${!keys[@]}"; do args+=("${labels[$i]}" "${descs[$i]}"); done
-    read -r mh mw <<< "$(ui_dims 26 82)"
+    read -r mh mw <<< "$(ui_dims 24 100)"
+    # Lista de uma só coluna, numerada. Em duas colunas o whiptail alinha a
+    # descrição à largura do maior rótulo: deixa um vão enorme à esquerda e
+    # encosta o texto à direita, que depois sai cortado.
+    local avail=$((mw - 9)) item
+    for i in "${!keys[@]}"; do
+      item="${labels[$i]}"
+      # a descrição só entra se couber inteira — nunca a cortar a meio
+      if [ -n "${descs[$i]}" ] && [ $(( ${#item} + ${#descs[$i]} + 5 )) -le "$avail" ]; then
+        item="$item  ·  ${descs[$i]}"
+      fi
+      args+=("$((i + 1))" "$item")
+    done
     mlist=$((mh - 8))
     [ "$mlist" -le "${#keys[@]}" ] || mlist="${#keys[@]}"
     [ "$mlist" -ge 4 ] || mlist=4
@@ -887,9 +898,10 @@ ui_menu() { # title text "key|Label|Description"...
       ans="$(dialog --title "$title" --ok-label "$(t b_ok)" --cancel-label "$(t b_cancel)" \
         --menu "$text" "$mh" "$mw" "$mlist" "${args[@]}" 3>&1 1>&2 2>&3)" || return 1
     fi
-    for i in "${!keys[@]}"; do
-      if [ "${labels[$i]}" = "$ans" ]; then printf '%s' "${keys[$i]}"; return 0; fi
-    done
+    # o menu devolve o número da entrada, não o texto (que pode repetir-se)
+    if [[ "$ans" =~ ^[0-9]+$ ]] && [ "$ans" -ge 1 ] && [ "$ans" -le "${#keys[@]}" ]; then
+      printf '%s' "${keys[$((ans - 1))]}"
+    fi
     return 0
   fi
   printf '\n' >&2
@@ -3318,7 +3330,7 @@ main_menu() {
     "upd|$(t m_upd)|$(t m_upd_d)" \
     "extras|$(t m_extras)|$(t m_extras_d)" \
     "undo|$(t m_undo)|$(t m_undo_d)" \
-    "lang|$(t m_lang)|" \
+    "lang|$(t m_lang)|$(t m_lang_d)" \
     "exit|$(t m_exit)|$(t m_exit_d)"
 }
 
