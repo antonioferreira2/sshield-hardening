@@ -1,5 +1,5 @@
 # Segredos e ficheiros locais — nunca para o Git.
-# (o repositório é privado hoje, mas tem de ficar limpo para quando for público)
+# (tem de ficar limpo, seja o repositório público ou privado)
 
 # credenciais de servidores de teste
 credenciais.txt

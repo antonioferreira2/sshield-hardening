@@ -9,16 +9,16 @@
 # that same release; the checksum is enforced there too, so a checkout of main
 # does not silently install unreleased code.
 #
-# The repository is private, so there is no unauthenticated 'curl | sudo bash':
-# raw.githubusercontent.com answers 404 without credentials. Install from a
-# clone — this script then uses the sshield.sh beside it and needs no network:
+# Install from a clone — this script then uses the sshield.sh beside it and
+# needs no network:
 #
 #   sudo bash install.sh
 #   bash install.sh --user
 #
 # On a machine without a clone, copy both files (scp install.sh sshield.sh ...)
-# or let this script download sshield.sh with an authenticated gh session or a
-# token that can read the repository:
+# or let this script download sshield.sh from the pinned tag; the SHA-256 is
+# checked either way. An authenticated gh session or a GH_TOKEN is tried as a
+# fallback, which is what a private fork needs:
 #
 #   GH_TOKEN=... bash install.sh --user
 #
@@ -90,9 +90,9 @@ EOS
   fi
 }
 
-# Downloads sshield.sh at $REF into $1. The repository is private: try the
-# public raw URL anyway (it works if the repository is ever opened up), then an
-# authenticated gh session, then a token with Contents: read.
+# Downloads sshield.sh at $REF into $1: the plain raw URL first, then an
+# authenticated gh session, then a token with Contents: read (the last two also
+# cover a private fork of this repository).
 fetch_sshield() { # dest
   local dest=$1 tok
   if curl -fsSL "$REPO_RAW/sshield.sh" -o "$dest" 2>/dev/null && [ -s "$dest" ]; then
@@ -133,25 +133,23 @@ else
     cat >&2 <<EOS
 Error: sshield.sh is not next to this installer and could not be downloaded.
 
-The repository ($REPO) is private, so raw.githubusercontent.com
-answers 404 without credentials. Any of these works:
+Any of these works:
 
-  1. Clone it and run this installer from the repository:
-       git clone git@github.com:$REPO.git
+  1. Clone the repository and run this installer from it:
+       git clone https://github.com/$REPO.git
        cd sshield-hardening && git checkout $REF && sudo bash install.sh
-     Without an SSH key: gh auth login && gh repo clone $REPO
+     Over SSH instead: git clone git@github.com:$REPO.git
 
-  2. Run the installer with an authenticated gh session or a token:
-       GH_TOKEN=... bash install.sh --user
-     (system-wide, sudo must preserve the variable: GH_TOKEN=... sudo -E bash install.sh)
+  2. Download sshield.sh from tag $REF next to this installer, then check it:
+       curl -fsSL https://raw.githubusercontent.com/$REPO/$REF/sshield.sh > sshield.sh
+       sha256sum sshield.sh   # $SHA256
 
-  3. Download sshield.sh yourself and put it next to this installer:
-       gh api -H 'Accept: application/vnd.github.raw' \\
-         repos/$REPO/contents/sshield.sh?ref=$REF > sshield.sh
-     Then check it: sha256sum sshield.sh   # $SHA256
-
-  4. Copy both files from another machine:
+  3. Copy both files from another machine:
        scp install.sh sshield.sh you@server:/tmp/
+
+If the download is blocked on this network, run the installer again with a gh
+session or a token that can read the repository; it is tried before giving up:
+       GH_TOKEN=... bash install.sh --user
 EOS
     exit 1
   fi

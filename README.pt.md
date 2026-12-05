@@ -32,22 +32,21 @@ Também tem um modo **verificar estado** (só leitura, ✅/❌/⚠️) que podes
 
 ## Instalação
 
-O repositório é **privado**, por isso não há `curl | sudo bash` anónimo: o `raw.githubusercontent.com` devolve 404 sem credenciais. Instala a partir de um clone — o instalador usa o `sshield.sh` ao lado e não precisa de rede:
+Clona o repositório e instala a partir dele — o instalador usa o `sshield.sh` que estiver ao lado e não precisa de rede:
 
 ```bash
-git clone git@github.com:antonioferreira2/sshield-hardening.git
+git clone https://github.com/antonioferreira2/sshield-hardening.git
 cd sshield-hardening
 git checkout v1.2.3           # a versão que o instalador fixa
 sudo bash install.sh          # /usr/local/bin/sshield, para todos os utilizadores
 sshield --help
 ```
 
-Sem chave SSH nesta máquina? Usa a CLI do GitHub, que também clona por HTTPS:
+Se já tens uma chave SSH registada no GitHub, clonar por SSH ou pela CLI do GitHub dá o mesmo:
 
 ```bash
-gh auth login
+git clone git@github.com:antonioferreira2/sshield-hardening.git
 gh repo clone antonioferreira2/sshield-hardening
-cd sshield-hardening && sudo bash install.sh
 ```
 
 Sem root, só para a tua conta (fica em `~/.local/bin/sshield`, que o `~/.profile` já põe no PATH):
@@ -63,7 +62,7 @@ scp install.sh sshield.sh utilizador@servidor:/tmp/
 ssh utilizador@servidor 'sudo bash /tmp/install.sh'
 ```
 
-Se preferires não clonar, o `install.sh` também descarrega o `sshield.sh` sozinho quando `GH_TOKEN` (um token com **Contents: read**) está definido, ou quando o `gh` está autenticado e corres com `--user`; caso contrário explica estes caminhos e termina com um erro claro.
+Se preferires não clonar, o `install.sh` descarrega o `sshield.sh` sozinho, da tag que fixa e só se o SHA-256 coincidir. Usa uma sessão `gh` autenticada ou um `GH_TOKEN` (um token com **Contents: read**) quando exista; se não conseguir chegar ao GitHub, di-lo e não instala nada.
 
 De qualquer forma o instalador instala a tag que fixa (`v1.2.3`), e não o que estiver no `main`: verifica primeiro o SHA-256 do `sshield.sh` e recusa copiar o que não corresponder, por isso um clone noutro commit, um download corrompido ou um ficheiro adulterado são reportados em vez de instalados.
 
