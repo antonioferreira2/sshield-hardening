@@ -192,6 +192,11 @@ _msg dry_text "Nada será alterado no sistema.\n\nOs ficheiros são escritos num
   "Rien ne sera modifié sur le système.\n\nLes fichiers sont écrits dans une copie temporaire :\n%s\n\nLe journal de la simulation est dans :\n%s" "No se cambiará nada en el sistema.\n\nLos ficheros se escriben en una copia temporal:\n%s\n\nEl registro de la simulación está en:\n%s"
 _msg need_root_t "Precisas de sudo" "sudo is required" \
   "sudo est requis" "Se necesita sudo"
+_msg err_opt "Opção desconhecida: %s" "Unknown option: %s" \
+  "Option inconnue : %s" "Opción desconocida: %s"
+_msg err_sim "A opção --sim-distro só funciona com --dry-run" \
+  "--sim-distro requires --dry-run" \
+  "L'option --sim-distro exige --dry-run" "--sim-distro requiere --dry-run"
 _msg need_root_text "Este script altera a configuração do SSH e as regras da firewall.\nCorre assim:\n\n    sudo ./sshield.sh" \
   "This script changes SSH configuration and firewall rules.\nRun it like this:\n\n    sudo ./sshield.sh" \
   "Ce script modifie la configuration SSH et les règles du pare-feu.\nLancez-le ainsi :\n\n    sudo ./sshield.sh" "Este script cambia la configuración de SSH y las reglas del cortafuegos.\nEjecútalo así:\n\n    sudo ./sshield.sh"
@@ -2720,6 +2725,20 @@ _msg mon_hist "histórico" "history" \
   "historique" "historial"
 _msg mon_cores "núcleos" "cores" \
   "cœurs" "núcleos"
+_msg mon_name "SSHield monitor" "SSHield monitor" \
+  "Moniteur SSHield" "Monitor SSHield"
+_msg mon_up "up" "up" \
+  "depuis" "activo"
+_msg mon_load "load" "load" \
+  "charge" "carga"
+_msg mon_threads "threads" "threads" \
+  "threads" "hilos"
+_msg mon_total "total" "total" \
+  "total" "total"
+_msg mon_user "USER" "USER" \
+  "UTILISATEUR" "USUARIO"
+_msg mon_comm "COMMAND" "COMMAND" \
+  "COMMANDE" "COMANDO"
 _msg mon_procs "PROCESSOS · por CPU" "PROCESSES · by CPU" \
   "PROCESSUS · par CPU" "PROCESOS · por CPU"
 _msg mon_idle "sem operações do SSHield a correr" "no SSHield work running" \
@@ -3183,11 +3202,11 @@ mon_frame() { # largura altura -> MON_FRAME
   [ "$MON_STOTAL" -gt 0 ] && swappct=$(( (MON_STOTAL - MON_SFREE) * 100 / MON_STOTAL ))
   [ "$MON_DTOTAL" -gt 0 ] && diskpct=$(( MON_DUSED * 100 / MON_DTOTAL ))
 
-  L+=("  ${MON_CB}SSHield monitor${MON_C0}  ${MON_CDIM}${host}${MON_C0} · ${now} · up $(mon_uptime_h "${MON_UP:-0}") · load ${MON_L1} ${MON_L2} ${MON_L3}")
+  L+=("  ${MON_CB}$(t mon_name)${MON_C0}  ${MON_CDIM}${host}${MON_C0} · ${now} · $(t mon_up) $(mon_uptime_h "${MON_UP:-0}") · $(t mon_load) ${MON_L1} ${MON_L2} ${MON_L3}")
   mon_rule "" "$w"; L+=("$MON_RULE")
 
   mon_bar "$MON_CPU" "$barw"
-  L+=("  ${MON_CCY}CPU${MON_C0}  ${MON_BAR} ${MON_CB}$(printf '%3s' "$MON_CPU")%${MON_C0}   ${MON_NCORES} ${MON_CDIM}threads${MON_C0}")
+  L+=("  ${MON_CCY}CPU${MON_C0}  ${MON_BAR} ${MON_CB}$(printf '%3s' "$MON_CPU")%${MON_C0}   ${MON_NCORES} ${MON_CDIM}$(t mon_threads)${MON_C0}")
 
   if [ "$w" -ge 72 ]; then
     mon_spark "$(( w - 22 ))"
@@ -3211,8 +3230,8 @@ mon_frame() { # largura altura -> MON_FRAME
   L+=("  ${MON_CCY}NET${MON_C0}  ${MON_CG}↓${MON_C0} $(mon_rate "$MON_RX_RATE")   ${MON_CR}↑${MON_C0} $(mon_rate "$MON_TX_RATE")   ${MON_CDIM}${MON_NIF}${MON_C0}")
 
   mon_rule "" "$w"; L+=("$MON_RULE")
-  L+=("  ${MON_CB}$(t mon_procs)${MON_C0} ${MON_CDIM}· ${MON_COUNT} total${MON_C0}")
-  L+=("  ${MON_CDIM}$(printf '%6s %-10s %5s %5s  %s' PID USER CPU% MEM% COMMAND)${MON_C0}")
+  L+=("  ${MON_CB}$(t mon_procs)${MON_C0} ${MON_CDIM}· ${MON_COUNT} $(t mon_total)${MON_C0}")
+  L+=("  ${MON_CDIM}$(printf '%6s %-11s %5s %5s  %s' PID "$(t mon_user)" CPU% MEM% "$(t mon_comm)")${MON_C0}")
 
   local maxrows=$(( h - 18 ))
   [ "$maxrows" -lt 3 ] && maxrows=3
@@ -3225,7 +3244,7 @@ mon_frame() { # largura altura -> MON_FRAME
       [ "$cpu" -ge 50 ] && cu="$MON_CY"
       [ "$cpu" -ge 85 ] && cu="$MON_CR"
       case "$comm" in *sshield*) cu="$MON_CCY";; esac
-      L+=("  ${MON_CDIM}$(printf '%6s' "$pid")${MON_C0} $(printf '%-10s' "${user:0:10}") ${cu}$(printf '%5s' "$cpu")${MON_C0} $(printf '%5s' "$mem")  ${cu}${MON_CUT}${MON_C0}")
+      L+=("  ${MON_CDIM}$(printf '%6s' "$pid")${MON_C0} $(printf '%-11s' "${user:0:10}") ${cu}$(printf '%5s' "$cpu")${MON_C0} $(printf '%5s' "$mem")  ${cu}${MON_CUT}${MON_C0}")
     done < <(printf '%s\n' ${MON_ROWS[@]+"${MON_ROWS[@]}"} | sort -t'|' -k1,1nr -k2,2n | head -n "$maxrows")
   else
     L+=("  ${MON_CDIM}—${MON_C0}")
@@ -3363,8 +3382,66 @@ main_loop() {
 # Argumentos, preparação
 # -----------------------------------------------------------------------------
 usage() {
-  cat <<EOF
-$PROG $VERSION — $AUTHOR
+  local ttl="$PROG $VERSION — $AUTHOR"
+  case "$UI_LANG" in
+    pt)
+      cat <<EOF
+$ttl
+
+  sudo $SELF_CMD                    Menu interativo (--lang pt|fr|es)
+  sudo $SELF_CMD --status           Relatório de estado, só de leitura (cron/CI)
+  $SELF_CMD --vectors               Resumo dos vectores de escalada
+  $SELF_CMD --monitor               Painel ao vivo (CPU, memória, disco, rede)
+  $SELF_CMD --monitor --interval 1
+  $SELF_CMD --dry-run               Simulação: não altera nada
+  $SELF_CMD --dry-run --sim-distro almalinux
+                                    Fingir outra distribuição (ubuntu, debian,
+                                    rhel, centos, almalinux, rocky, fedora...)
+  $SELF_CMD --lang en|pt|fr|es      Arrancar nesse idioma
+  $SELF_CMD --version               Versão
+  $SELF_CMD --help                  Esta ajuda
+EOF
+      ;;
+    fr)
+      cat <<EOF
+$ttl
+
+  sudo $SELF_CMD                    Menu interactif (--lang pt|fr|es)
+  sudo $SELF_CMD --status           Rapport d'état, en lecture seule (cron/CI)
+  $SELF_CMD --vectors               Résumé des vecteurs d'escalade
+  $SELF_CMD --monitor               Tableau de bord en direct (CPU, mémoire, disque, réseau)
+  $SELF_CMD --monitor --interval 1
+  $SELF_CMD --dry-run               Simulation : ne modifie rien
+  $SELF_CMD --dry-run --sim-distro almalinux
+                                    Se faire passer pour une autre distribution
+                                    (ubuntu, debian, rhel, centos, almalinux,
+                                    rocky, fedora...)
+  $SELF_CMD --lang en|pt|fr|es      Démarrer dans cette langue
+  $SELF_CMD --version               Version
+  $SELF_CMD --help                  Cette aide
+EOF
+      ;;
+    es)
+      cat <<EOF
+$ttl
+
+  sudo $SELF_CMD                    Menú interactivo (--lang pt|fr|es)
+  sudo $SELF_CMD --status           Informe de estado, solo lectura (cron/CI)
+  $SELF_CMD --vectors               Resumen de los vectores de escalada
+  $SELF_CMD --monitor               Panel en vivo (CPU, memoria, disco, red)
+  $SELF_CMD --monitor --interval 1
+  $SELF_CMD --dry-run               Simulación: no cambia nada
+  $SELF_CMD --dry-run --sim-distro almalinux
+                                    Fingir otra distribución (ubuntu, debian,
+                                    rhel, centos, almalinux, rocky, fedora...)
+  $SELF_CMD --lang en|pt|fr|es      Arrancar en ese idioma
+  $SELF_CMD --version               Versión
+  $SELF_CMD --help                  Esta ayuda
+EOF
+      ;;
+    *)
+      cat <<EOF
+$ttl
 
   sudo $SELF_CMD                    Interactive menu (--lang pt|fr|es)
   sudo $SELF_CMD --status           Read-only status report (cron/CI)
@@ -3379,6 +3456,8 @@ $PROG $VERSION — $AUTHOR
   $SELF_CMD --version               Version
   $SELF_CMD --help                  This help
 EOF
+      ;;
+  esac
 }
 
 setup_simulation() {
@@ -3429,6 +3508,20 @@ log_init() {
 
 parse_args() {
   VECTORS_ONLY="${VECTORS_ONLY:-false}"
+  # Lê o --lang antes de tudo: o --help e os erros de opção também saem no
+  # idioma pedido, mesmo quando --lang aparece depois de --help.
+  local a prev=""
+  for a in "$@"; do
+    [ "$prev" = "--lang" ] && case "$a" in en|pt|fr|es) UI_LANG="$a";; esac
+    case "$a" in
+      --lang=*) case "${a#*=}" in en|pt|fr|es) UI_LANG="${a#*=}";; esac;;
+      --pt|--portugues) UI_LANG="pt";;
+      --fr|--francais|--français) UI_LANG="fr";;
+      --es|--espanol|--espanhol|--español) UI_LANG="es";;
+      --en|--english) UI_LANG="en";;
+    esac
+    prev="$a"
+  done
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --dry-run) DRY_RUN=true;;
@@ -3447,13 +3540,13 @@ parse_args() {
       -v|--verbose) VERBOSE=1;;
       --version) printf '%s %s\n' "$PROG" "$VERSION"; exit 0;;
       -h|--help) usage; exit 0;;
-      *) printf 'Opção desconhecida / unknown option: %s\n' "$1" >&2; usage >&2; exit 2;;
+      *) printf '%s\n' "$(t err_opt "$1")" >&2; usage >&2; exit 2;;
     esac
     shift
   done
   case "$UI_LANG" in en|pt|fr|es) ;; *) UI_LANG="en";; esac
   if [ -n "$SIM_DISTRO" ] && ! $DRY_RUN; then
-    printf 'Opção --sim-distro só funciona com --dry-run / --sim-distro requires --dry-run\n' >&2
+    printf '%s\n' "$(t err_sim)" >&2
     exit 2
   fi
 }
