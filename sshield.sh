@@ -354,6 +354,8 @@ _msg undo_prev "O estado anterior a este desfazer ficou guardado em:\n%s" \
 
 _msg st_title "Estado do SSH" "SSH status"
 _msg st_summary "%s verificações: %s OK, %s em falta, %s avisos." "%s checks: %s OK, %s missing, %s warnings."
+_msg st_summary_partial "%s verificações: %s OK, %s em falta, %s avisos — sem root não dá para concluir (código 3)." \
+  "%s checks: %s OK, %s missing, %s warnings — cannot conclude without root (exit code 3)."
 _msg st_all_ok "Tudo em ordem. Bom trabalho." "Everything is in order. Good job."
 _msg st_fix "Corre 'Aplicar tudo' ou os passos em falta no menu." "Run 'Apply everything' or the missing steps in the menu."
 _msg st_dropin "Ficheiro 99-hardening.conf" "99-hardening.conf file"
@@ -2261,16 +2263,19 @@ status_build() {
   N_TOTAL=$((N_OK + N_BAD + N_WARN))
 }
 
-status_mode() { # devolve 0 se não houver falhas
+status_mode() { # 0 = sem falhas, 1 = falhas, 3 = não concluído (sem root)
   MARK_OK="✅"; MARK_NO="❌"; MARK_WARN="⚠️"
-  # sem subshell: os contadores têm de chegar ao [ "$N_BAD" -eq 0 ] do fim
+  # sem subshell: os contadores têm de chegar à decisão do código de saída
   status_build
-  local out
-  out="$REPORT"$'\n'"$(t st_summary "$N_TOTAL" "$N_OK" "$N_BAD" "$N_WARN")"$'\n\n'
-  if [ "${STATUS_NOROOT:-0}" = "1" ]; then
-    # nada foi validado: dar a conclusão como boa seria enganador
+  local out partial=0
+  # Sem root só parte da configuração é legível: devolver 0 diria a um
+  # cron/CI que está tudo bem quando nada foi verificado.
+  if [ "${STATUS_NOROOT:-0}" = "1" ] || [ "$(id -u)" -ne 0 ]; then partial=1; fi
+  if [ "$partial" = 1 ]; then
+    out="$REPORT"$'\n'"$(t st_summary_partial "$N_TOTAL" "$N_OK" "$N_BAD" "$N_WARN")"$'\n\n'
     out+="$(t st_noroot_hint "$SELF_ABS")"$'\n'
   else
+    out="$REPORT"$'\n'"$(t st_summary "$N_TOTAL" "$N_OK" "$N_BAD" "$N_WARN")"$'\n\n'
     out+="$(if [ "$N_BAD" -eq 0 ]; then t st_all_ok; else t st_fix; fi)"$'\n'
   fi
   if [ "$UI" = "text" ]; then
@@ -2279,7 +2284,9 @@ status_mode() { # devolve 0 se não houver falhas
   else
     ui_textbox "$(t st_title)" "$out"
   fi
-  [ "$N_BAD" -eq 0 ]
+  if [ "$N_BAD" -gt 0 ]; then return 1; fi
+  if [ "$partial" = 1 ]; then return 3; fi
+  return 0
 }
 
 # -----------------------------------------------------------------------------
