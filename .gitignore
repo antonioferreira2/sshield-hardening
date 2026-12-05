@@ -7,6 +7,23 @@ credenciais*.txt
 *credencia*.txt
 !credenciais.example.txt
 
+# credenciais noutras extensões e sinónimos em inglês
+credenciais.*
+credentials*
+senhas*
+password*
+passwd*
+secrets*
+token*
+auth.json
+*.kdbx
+*.ovpn
+*.sql
+*.sql.gz
+*.tar.gz
+# exemplos de template continuam permitidos (a negação tem de vir depois)
+!credenciais.example.*
+
 # chaves e material SSH
 *.pem
 *.key
@@ -17,13 +34,17 @@ id_rsa*
 id_dsa*
 id_ecdsa*
 id_ed25519*
+deploy_rsa
+*_rsa
+*.rsa
 .ssh/
 
 # variáveis de ambiente e ficheiros de configuração locais
 .env
 .env.*
-!.env.example
+*.env
 *.local
+!.env.example
 
 # resultados de testes / artefactos
 *.log
@@ -34,8 +55,16 @@ id_ed25519*
 *.swp
 *~
 /tmp/
-/backups/
 /var-backups/
+
+# backups e snapshots de configuração em qualquer nível (não só na raiz)
+backup/
+backups/
+snapshots/
+
+# configuração de clientes VPN / Kubernetes
+.kube/
+
 # logs do CI quando o self-test corre localmente (ci-logs/<versao>/)
 /ci-logs/
 
