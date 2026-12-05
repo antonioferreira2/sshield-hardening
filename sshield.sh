@@ -2774,9 +2774,9 @@ mon_run() {
   fi
   if [ ! -t 0 ] || [ ! -t 1 ]; then mon_once; return 0; fi
   MON_SYNC_AUDIT=0
+  trap 'mon_escalation_stop; mon_leave; exit 0' INT TERM HUP
   mon_init
   mon_enter
-  trap 'mon_escalation_stop; mon_leave; exit 0' INT TERM
   local w h key
   while true; do
     w="$(tput cols 2>/dev/null || printf '%s' "${COLUMNS:-80}")"
